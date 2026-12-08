@@ -26,6 +26,17 @@ Install does six things:
 5. Writes `~/.claude/agents/Explore.md`, which replaces Claude Code's built-in Explore agent with the same agent on Haiku, as the [subagent docs](https://code.claude.com/docs/en/sub-agents#built-in-subagents) suggest. If you already have an Explore agent there, it is left alone.
 6. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent and plan files, outside any code repository.
 
+## How the hooks find their commands
+
+The planner reads each repository's own guidance (CLAUDE.md, CONTRIBUTING, build files, CI) and writes, in the harness work folder:
+
+```
+changes/<date>-<slug>/repos/<repository>/checks         the check commands, run from the repository root
+changes/<date>-<slug>/repos/<repository>/locked-tests   bug fixes only: reproducing tests, relative paths
+```
+
+`<repository>` is always the main repository's name, also when you work in a worktree, so `~/src/dev-tool/.bar/main` files under `dev-tool`. The hooks use the newest change for the repository that has no `DONE` file, and do nothing outside a planned change. Create an empty `DONE` file in a change folder once it's merged; `/harness:intent` asks about open ones.
+
 ## Uninstall
 
 ```sh
@@ -43,8 +54,8 @@ Removes the plugin, the CLAUDE.md block and the Explore override it added, and p
 | `/harness:plan` | Runs the planner agent on Opus to write `plan.md` next to the intent: steps per repository, tests to write first, check commands |
 | `planner` agent | Reads code, writes only plan.md |
 | `verifier` agent | Reviews a finished step in a fresh context against plan.md. Blocks only on correctness findings with evidence; style goes to notes |
-| Test lock hook | During a bug fix, blocks edits to the reproducing test. Inactive unless `HARNESS_TEST_LOCK` names a list of locked files |
-| Check hook | When Claude tries to finish, runs the step's checks and sends it back on failure. Inactive unless `HARNESS_CHECKS` holds the command |
+| Test lock hook | During a bug fix, blocks edits to the reproducing tests the planner listed in the change folder |
+| Check hook | When Claude tries to finish, runs the repository's checks from the change folder and sends it back on failure |
 
 Both hooks do nothing in ordinary sessions; the runner turns them on per step.
 

@@ -11,10 +11,14 @@ Capture the change the user describes as an intent file. Do not change any code.
 
 The harness work folder is in the `HARNESS_WORK` environment variable (run `echo "$HARNESS_WORK"`); if it is empty, use `~/harness-work`. Write the file to `changes/<YYYY-MM-DD>-<short-slug>/intent.md` inside it. Never write harness files into a code repository.
 
+Name each repository with `"${CLAUDE_PLUGIN_ROOT}/scripts/repo-name.sh" <path>`. It gives the main repository's name even when the path is a worktree, so every change for a repository is filed under one name.
+
+Before starting, list the change folders that mention the same repositories and have no `DONE` file. Ask whether each is finished, and create an empty `DONE` file in the ones that are, because the check and test-lock hooks follow the newest open change for a repository.
+
 ## How to capture it
 
 1. Start from what the user wrote: $ARGUMENTS
-2. Before asking anything, look first. Decide what you need to know, then send the Explore agent specific questions about each affected repository: where the code involved lives, which existing pattern is closest, which tests cover it, and what the test, lint and typecheck commands are. Explore returns cited evidence; you draw the conclusions. If a question needs judgment rather than lookup, read the code yourself. Your questions should come from what you found, not from guesses.
+2. Before asking anything, look first. Decide what you need to know, then send the Explore agent specific questions about each affected repository: where the code involved lives, which existing pattern is closest, which tests cover it, and what the repository's own guidance and check commands are, from its CLAUDE.md, AGENTS.md, CONTRIBUTING, build files and CI. Explore returns cited evidence; you draw the conclusions. If a question needs judgment rather than lookup, read the code yourself. Your questions should come from what you found, not from guesses.
 3. Interview the user until you could write the spec: the problem, what better looks like, constraints, what is out of scope, and how we will know it works. Ask a few questions at a time, and offer choices where the code suggests them.
 4. Decide whether the change is small: one step, in one repository, in code that tests already cover.
 
@@ -27,7 +31,7 @@ Status: draft
 ## Problem
 ## Proposed outcome
 ## Affected repositories
-- <name>: <local path> (checks: <command>)
+- <repository name>: <local path> (checks: <command>, from `<file>:<line>`)
 ## Constraints
 ## Acceptance criteria
 - <a checkable statement, such as "bun test passes and `cl version` prints the version">

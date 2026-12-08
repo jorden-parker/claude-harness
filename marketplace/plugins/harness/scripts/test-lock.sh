@@ -1,9 +1,10 @@
 #!/bin/bash
-# Blocks edits to locked test files during a bug-fix run.
-# Inactive unless HARNESS_TEST_LOCK names a file listing locked paths, one absolute path per line.
+# Blocks edits to the reproducing tests of an open bug fix.
+# The planner lists them, relative to the repository root, in changes/<change>/repos/<repository>/locked-tests.
 
-[ -z "${HARNESS_TEST_LOCK:-}" ] && exit 0
-[ -f "$HARNESS_TEST_LOCK" ] || exit 0
+project_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+repo_folder=$("$(dirname "$0")/open-change.sh" "$project_dir")
+[ -f "$repo_folder/locked-tests" ] || exit 0
 
 input=$(cat)
 target=$(printf '%s' "$input" | sed -E -n 's/.*"(file_path|notebook_path)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -n 1)
@@ -11,15 +12,18 @@ target=$(printf '%s' "$input" | sed -E -n 's/.*"(file_path|notebook_path)"[[:spa
 
 case "$target" in
   /*) ;;
-  *) target="${CLAUDE_PROJECT_DIR:-$PWD}/$target" ;;
+  *) target="$project_dir/$target" ;;
 esac
+target_dir=$(dirname "$target")
+[ -d "$target_dir" ] && target="$(cd "$target_dir" && pwd -P)/$(basename "$target")"
 
+worktree_root=$(git -C "$project_dir" rev-parse --show-toplevel)
 while IFS= read -r locked || [ -n "$locked" ]; do
   [ -z "$locked" ] && continue
-  if [ "$target" = "$locked" ]; then
-    echo "harness: $target is locked for this bug fix. The reproducing test must stay as written; change the code so it passes." >&2
+  if [ "$target" = "$worktree_root/$locked" ]; then
+    echo "harness: $locked is locked for this bug fix. The reproducing test must stay as written; change the code so it passes." >&2
     exit 2
   fi
-done < "$HARNESS_TEST_LOCK"
+done < "$repo_folder/locked-tests"
 
 exit 0
