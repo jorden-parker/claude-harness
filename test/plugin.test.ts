@@ -60,9 +60,15 @@ test("plugin and package versions match, since Claude Code caches the plugin by 
 test("plan skill starts the planner as a visible foreground subagent instead of a hidden fork", () => {
   const skill = read("skills/plan/SKILL.md");
   expect(skill).not.toContain("context: fork");
-  expect(skill).toContain("Start the `cost-harness-planner` agent in the foreground");
+  expect(skill).toContain("Delegate to the `cost-harness-planner` subagent in the foreground");
 });
 
 test("planner never plans a step that ends with failing checks", () => {
   expect(readAgent("planner.md")).toContain("Every step must end with its checks passing");
+});
+
+test("each agent's description tells the main model when to delegate to it", () => {
+  for (const role of ["planner", "executor", "verifier"]) {
+    expect(readAgent(`${role}.md`)).toMatch(/^description: Use proactively/m);
+  }
 });

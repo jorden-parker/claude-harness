@@ -1,6 +1,6 @@
 ---
 name: cost-harness-executor
-description: Carries out one step of an accepted harness plan in the repository, tests first, and commits it. Started by /cost-harness:run with the step's brief and the model from routing.json.
+description: Use proactively to carry out one step of an accepted harness plan.md, one step per call, with the model routing.json picks for that step. Give it the brief from `harness prompt <change> <step>`. Writes tests first, makes the checks pass and commits; never pushes.
 model: haiku
 effort: medium
 maxTurns: 80

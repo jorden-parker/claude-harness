@@ -1,6 +1,6 @@
 ---
 name: cost-harness-verifier
-description: Reviews a finished harness step in a fresh context against spec.md and plan.md. Reports only, never fixes.
+description: Use proactively after an executor step passes its checks, to review that step in a fresh context against spec.md and plan.md. Give it the change folder, repository path, step text and starting commit. Reports findings and a VERDICT; never fixes.
 tools: Read, Grep, Glob, Bash
 ---
 
