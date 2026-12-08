@@ -65,7 +65,7 @@ function paths(options: Options) {
     exploreAgent: join(claudeDir, "agents", "Explore.md"),
     stateDir: join(options.home, ".claude-harness"),
     state: join(options.home, ".claude-harness", "install-state.json"),
-    marketplace: join(options.repoRoot, "marketplace"),
+    marketplace: options.repoRoot,
     workDir: options.workDir ?? join(options.home, "harness-work"),
   };
 }
@@ -158,6 +158,8 @@ export function install(options: Options): void {
     const installed = options.runClaude(["plugin", "install", PLUGIN_ID]);
     if (installed.status !== 0) throw new Error(`Installing the plugin failed: ${installed.stderr || installed.stdout}`);
     installedPlugin = true;
+    // install is a no-op when the plugin is already installed; update moves it to the version just added.
+    options.runClaude(["plugin", "update", PLUGIN_ID]);
     if (options.runClaude(["plugin", "uninstall", LEGACY_PLUGIN_ID]).status === 0) options.log(`Removed the old plugin ${LEGACY_PLUGIN_ID}.`);
   }
 

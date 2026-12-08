@@ -84,8 +84,14 @@ describe("install", () => {
 
   test("adds the marketplace and installs the plugin", () => {
     install(fixture.options());
-    expect(fixture.calls).toContainEqual(["plugin", "marketplace", "add", resolve(import.meta.dir, "..", "marketplace")]);
+    expect(fixture.calls).toContainEqual(["plugin", "marketplace", "add", resolve(import.meta.dir, "..")]);
     expect(fixture.calls).toContainEqual(["plugin", "install", PLUGIN_ID]);
+  });
+
+  test("updates an already installed plugin to the marketplace's version", () => {
+    install(fixture.options());
+    const calls = fixture.calls.map((args) => args.join(" "));
+    expect(calls.indexOf(`plugin update ${PLUGIN_ID}`)).toBeGreaterThan(calls.indexOf(`plugin install ${PLUGIN_ID}`));
   });
 
   test("removes the plugin an earlier version installed as cost-harness", () => {
