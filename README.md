@@ -2,7 +2,7 @@
 
 A Claude Code harness for doing work on the cheapest model that can do it reliably, with checks that decide when to bring in a stronger one.
 
-This first version installs the parts that don't depend on benchmark results: the planning skills, the planner and verifier agents, two hooks, personal coding rules, and attribution settings. The runner that routes each step to a model comes next.
+It installs the planning skills, the planner and verifier agents, two hooks, personal coding rules, attribution settings, and a runner that sends each planned step to the cheapest model that can do it.
 
 ## Install
 
@@ -36,6 +36,26 @@ changes/<date>-<slug>/repos/<repository>/locked-tests   bug fixes only: reproduc
 ```
 
 `<repository>` is always the main repository's name, also when you work in a worktree, so `~/src/dev-tool/.bar/main` files under `dev-tool`. The hooks use the newest change for the repository that has no `DONE` file, and do nothing outside a planned change. Create an empty `DONE` file in a change folder once it's merged; `/harness:intent` asks about open ones.
+
+## Running a change
+
+```
+/harness:intent  ->  /harness:spec  ->  /harness:plan  ->  harness run <change folder>
+```
+
+`harness run <change> --dry-run` shows each step's model ladder and spending caps. For each step the runner:
+
+1. Starts `claude -p` in the step's repository on the first model in its ladder, with `--permission-mode dontAsk`, `--max-budget-usd` and the runner settings file.
+2. Runs the repository's checks. If they fail, it writes a handoff file and moves one model up.
+3. When checks pass, runs the `verifier` agent once in a fresh session. If it fails the step, the runner resumes the same session once with the findings; if it still fails, it moves one model up with a handoff.
+4. Stops for you if the top model fails (and adds the step to `benchmark-candidates.md`), or when the change budget is spent.
+
+Every call is logged to `run-log.jsonl` in the change folder. Steps are committed but never pushed; review the diff before merging.
+
+Two files in the work folder control it. The installer writes them once and never overwrites your edits:
+
+- `routing.json`: the model ladder for each task type (explore, tests, edit, debug), per-step caps (Haiku $0.50, Sonnet $2, Opus $4), the $10 change cap, and the reviewer model. The defaults come from interim benchmark results: Haiku first everywhere, with debugging going straight from Haiku to Opus.
+- `runner-settings.json`: what runner sessions may do. Bash runs only inside the sandbox; edits are allowed in the repository and the work folder; `.env` files, `~/.ssh`, `~/.aws`, `git push` and web access are denied. Your own and your employer's settings still apply on top, and managed settings always win.
 
 ## Uninstall
 

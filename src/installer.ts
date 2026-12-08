@@ -9,6 +9,8 @@ import { managedSettingsDir, readManagedSettings, managedConflicts } from "./man
 import { attributionOffValue } from "./version";
 import { PERSONAL_RULES } from "./personal-rules";
 import { EXPLORE_AGENT } from "./explore-agent";
+import { DEFAULT_ROUTING, ROUTING_FILE } from "./routing";
+import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
@@ -174,10 +176,12 @@ function createWorkDir(workDir: string): void {
   mkdirSync(join(workDir, "changes"), { recursive: true });
   const readme = join(workDir, "README.md");
   if (!existsSync(readme)) {
-    writeFileSync(readme, "# Harness work\n\nOne folder per change under changes/, holding intent.md, plan.md and run records.\nrepos.md lists each repository's path and check commands.\n");
+    writeFileSync(readme, "# Harness work\n\nOne folder per change under changes/, holding intent.md, spec.md, plan.md and run records.\nrouting.json sets which model runs each task type, and the spending caps. runner-settings.json sets what runner sessions may do.\n");
   }
-  const repos = join(workDir, "repos.md");
-  if (!existsSync(repos)) writeFileSync(repos, "# Repositories\n\n<!-- - name: path · checks: command · notes -->\n");
+  const routing = join(workDir, ROUTING_FILE);
+  if (!existsSync(routing)) writeFileSync(routing, JSON.stringify(DEFAULT_ROUTING, null, 2) + "\n");
+  const runner = join(workDir, RUNNER_SETTINGS_FILE);
+  if (!existsSync(runner)) writeFileSync(runner, JSON.stringify(runnerSettings(workDir), null, 2) + "\n");
   const keep = join(workDir, "changes", ".gitkeep");
   if (!existsSync(keep)) writeFileSync(keep, "");
   if (!existsSync(join(workDir, ".git"))) spawnSync("git", ["init", "-q", workDir]);

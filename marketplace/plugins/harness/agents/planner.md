@@ -72,6 +72,7 @@ Write plan.md in this shape:
 
 For each repository in the plan, write in the change folder:
 
+- `repos/<repository name>/path`: the absolute path of the checkout to work in (the worktree, if the user works in one).
 - `repos/<repository name>/checks`: the repository's check commands as a bash script run from the repository root, for example `bun run lint && bun run typecheck && bun test`. Claude can't finish its work while this fails.
 - `repos/<repository name>/locked-tests`, for a bug fix only: the reproducing tests, one path per line relative to the repository root. Edits to them are blocked until the change is marked done.
 

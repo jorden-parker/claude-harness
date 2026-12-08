@@ -125,7 +125,20 @@ describe("install", () => {
     const work = join(fixture.home, "harness-work");
     expect(existsSync(join(work, ".git"))).toBe(true);
     expect(existsSync(join(work, "changes"))).toBe(true);
-    expect(existsSync(join(work, "repos.md"))).toBe(true);
+    expect(existsSync(join(work, "repos.md"))).toBe(false);
+  });
+
+  test("writes the runner's routing table and permissions file once, keeping your edits", () => {
+    install(fixture.options());
+    const work = join(fixture.home, "harness-work");
+    const routing = readJson(join(work, "routing.json"));
+    expect(routing.ladders.debug).toEqual(["haiku", "opus"]);
+    const runner = readJson(join(work, "runner-settings.json"));
+    expect(runner.sandbox.enabled).toBe(true);
+    expect(runner.permissions.allow).toContain(`Edit(/${work}/**)`);
+    writeFileSync(join(work, "routing.json"), JSON.stringify({ changeBudgetUsd: 20 }));
+    install(fixture.options());
+    expect(readJson(join(work, "routing.json"))).toEqual({ changeBudgetUsd: 20 });
   });
 
   test("dry run changes nothing and runs no plugin commands", () => {
