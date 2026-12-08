@@ -8,7 +8,7 @@ argument-hint: "[change folder name]"
 Get the implementation plan for a change written by the planner subagent. Don't plan or read the code yourself.
 
 1. Find the change folder. The harness work folder is in the `HARNESS_WORK` environment variable; if it is empty, use `~/harness-work`. The change folder is `changes/$ARGUMENTS` inside it. If no folder name was given, use the most recently modified folder under `changes/` whose spec.md says `Status: accepted`. If spec.md isn't accepted, stop and point to `/cost-harness:spec`.
-2. Start the `cost-harness:planner` agent in the foreground, so the user can watch it work and step in. Its prompt:
+2. Start the `cost-harness-planner` agent in the foreground, so the user can watch it work and step in. Its prompt:
    - The absolute path of the change folder, and that it should read spec.md and intent.md there and write plan.md next to them.
    - That it should name each repository with `"${CLAUDE_PLUGIN_ROOT}/scripts/repo-name.sh" <path>`, which gives the main repository's name even when the path is a worktree, and use that name everywhere, including folder names.
    - That for each repository it should also write `repos/<repository name>/path` and `repos/<repository name>/checks` in the change folder, and `repos/<repository name>/locked-tests` for a bug fix.

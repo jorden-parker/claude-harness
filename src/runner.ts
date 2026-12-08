@@ -172,7 +172,7 @@ export function runChange(options: RunOptions): RunResult {
       };
 
       const review = (): { passed: boolean; text: string } | undefined => {
-        const session = callClaude(reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "cost-harness:verifier"]);
+        const session = callClaude(reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "cost-harness-verifier"]);
         if (!session) return undefined;
         const passed = /VERDICT:\s*pass/i.test(session.text);
         logEntry({ step: step.number, phase: "review", model: routing.reviewerModel, costUsd: session.costUsd, passed });

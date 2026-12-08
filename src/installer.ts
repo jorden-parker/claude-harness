@@ -15,6 +15,9 @@ import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `cost-harness@${MARKETPLACE_NAME}`;
 // Versions up to 0.2.1 named the plugin `harness`, which clashes with other plugins of that name.
+// Installed as your own agents in ~/.claude/agents, so they load like any agent you write yourself.
+export const HARNESS_AGENT_ROLES = ["planner", "executor", "verifier"] as const;
+
 export const LEGACY_PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
 
 // Benchmark Dec 8: on exploration, the closest measured task to talking a change through,
@@ -43,6 +46,7 @@ type InstallState = {
   installedPlugin: boolean;
   createdClaudeMd: boolean;
   createdExploreAgent: boolean;
+  createdAgents?: string[];
   workDir: string;
 };
 
@@ -137,6 +141,7 @@ export function install(options: Options): void {
   } else {
     options.log(`- ${where.exploreAgent}: run the built-in Explore agent on Haiku`);
   }
+  options.log(`- ${join(where.claudeDir, "agents")}: add cost-harness-planner, cost-harness-executor and cost-harness-verifier if absent`);
   options.log(`- ${where.workDir}: create the work folder as a git repository if missing`);
   if (options.dryRun) return;
 
@@ -175,11 +180,24 @@ export function install(options: Options): void {
   }
   const createdExploreAgent = !exploreAgentTaken;
 
+  const createdAgents: string[] = [];
+  for (const role of HARNESS_AGENT_ROLES) {
+    const target = join(where.claudeDir, "agents", `cost-harness-${role}.md`);
+    const ownedBefore = priorState?.createdAgents?.includes(target) ?? false;
+    if (existsSync(target) && !ownedBefore) {
+      options.log(`  ! ${target} already exists and is left alone.`);
+      continue;
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(join(options.repoRoot, "agents", `${role}.md`), "utf8"));
+    createdAgents.push(target);
+  }
+
   createWorkDir(where.workDir);
 
   mkdirSync(where.stateDir, { recursive: true });
   const state: InstallState = {
-    version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, createdExploreAgent, workDir: where.workDir,
+    version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, createdExploreAgent, createdAgents, workDir: where.workDir,
   };
   writeFileSync(where.state, JSON.stringify(state, null, 2) + "\n");
   options.log("Done. Start a new Claude Code session, then run /cost-harness:intent.");
@@ -241,6 +259,7 @@ export function uninstall(options: Options): void {
 
   removeBlock(where.claudeMd, state.createdClaudeMd);
   if (state.createdExploreAgent && existsSync(where.exploreAgent)) unlinkSync(where.exploreAgent);
+  for (const agentFile of state.createdAgents ?? []) if (existsSync(agentFile)) unlinkSync(agentFile);
   unlinkSync(where.state);
   options.log("Done.");
 }

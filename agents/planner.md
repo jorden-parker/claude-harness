@@ -1,5 +1,5 @@
 ---
-name: planner
+name: cost-harness-planner
 description: Writes plan.md for an accepted harness change. Reads code, never edits it.
 model: opus
 tools: Read, Grep, Glob, Bash, Write

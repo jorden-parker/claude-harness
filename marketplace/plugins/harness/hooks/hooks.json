@@ -23,7 +23,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "cost-harness:executor|executor",
+        "matcher": "cost-harness-executor",
         "hooks": [
           {
             "type": "command",

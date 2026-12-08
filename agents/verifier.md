@@ -1,5 +1,5 @@
 ---
-name: verifier
+name: cost-harness-verifier
 description: Reviews a finished harness step in a fresh context against spec.md and plan.md. Reports only, never fixes.
 tools: Read, Grep, Glob, Bash
 ---

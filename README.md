@@ -28,7 +28,7 @@ Install does six things:
 2. Installs the `harness` plugin from this repository's marketplace.
 3. Backs up `~/.claude/settings.json` and sets only its own keys: `attribution` off (commits, pull requests and the session link), `env.HARNESS_WORK`, and, only if you have not set them already, `model: opus` with `effortLevel: low` for the main session. Every other setting is left as it was.
 4. Adds personal rules to `~/.claude/CLAUDE.md` inside a marked block: self-describing names, no comments that restate code, tests first, short lowercase conventional commits.
-5. Writes `~/.claude/agents/Explore.md`, which replaces Claude Code's built-in Explore agent with the same agent on Haiku, as the [subagent docs](https://code.claude.com/docs/en/sub-agents#built-in-subagents) suggest. If you already have an Explore agent there, it is left alone.
+5. Writes `~/.claude/agents/Explore.md`, which replaces Claude Code's built-in Explore agent with the same agent on Haiku, as the [subagent docs](https://code.claude.com/docs/en/sub-agents#built-in-subagents) suggest. If you already have an Explore agent there, it is left alone. It also writes `cost-harness-planner`, `cost-harness-executor` and `cost-harness-verifier` there as your own agents, so they show in `/agents` and you can ask for them by name, for example "use the cost-harness-planner agent to plan changes/2026-12-08-subtract".
 6. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent, spec and plan files, outside any code repository.
 
 ## How the hooks find their commands
@@ -83,8 +83,8 @@ Removes the plugin, the CLAUDE.md block and the Explore override it added, and p
 | `/cost-harness:intent` | Talks a change through and writes `changes/<date-slug>/intent.md` in the work folder |
 | `/cost-harness:spec` | Turns the accepted intent into `spec.md`: requirements, design, edge cases, acceptance criteria, applying each repository's guidance |
 | `/cost-harness:plan` | Runs the planner agent on Opus to write `plan.md` from the accepted spec: steps per repository, tests to write first, check commands |
-| `planner` agent | Reads code, writes only plan.md |
-| `verifier` agent | Reviews a finished step in a fresh context against spec.md and plan.md, runs the app when the repository documents how, and includes a security pass. Blocks only on correctness and security findings with evidence; style goes to notes |
+| `cost-harness-planner` agent | Reads code, writes only plan.md |
+| `cost-harness-verifier` agent | Reviews a finished step in a fresh context against spec.md and plan.md, runs the app when the repository documents how, and includes a security pass. Blocks only on correctness and security findings with evidence; style goes to notes |
 | Test lock hook | During a bug fix, blocks edits to the reproducing tests the planner listed in the change folder |
 | Check hook | When Claude tries to finish, runs the repository's checks from the change folder and sends it back on failure |
 

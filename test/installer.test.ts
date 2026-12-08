@@ -151,6 +151,17 @@ describe("install", () => {
     expect(readJson(settingsPath(fixture.home)).model).toBe("sonnet");
   });
 
+  test("installs the planner, executor and verifier as your own agents, and removes them on uninstall", () => {
+    install(fixture.options());
+    const agentsDir = join(fixture.home, ".claude", "agents");
+    for (const role of ["planner", "executor", "verifier"]) {
+      const text = readFileSync(join(agentsDir, `cost-harness-${role}.md`), "utf8");
+      expect(text).toContain(`name: cost-harness-${role}`);
+    }
+    uninstall(fixture.options());
+    for (const role of ["planner", "executor", "verifier"]) expect(existsSync(join(agentsDir, `cost-harness-${role}.md`))).toBe(false);
+  });
+
   test("writes the runner's routing table and permissions file once, keeping your edits", () => {
     install(fixture.options());
     const work = join(fixture.home, "harness-work");

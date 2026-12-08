@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 
 const plugin = resolve(import.meta.dir, "..", "marketplace", "plugins", "harness");
 const read = (path: string) => readFileSync(join(plugin, path), "utf8");
+const readAgent = (path: string) => readFileSync(resolve(import.meta.dir, "..", "agents", path), "utf8");
 
 describe("change flow files", () => {
   test("has intent, spec and plan skills in that order of hand-off", () => {
@@ -20,14 +21,14 @@ describe("change flow files", () => {
   });
 
   test("planner plans from the accepted spec and records alternatives", () => {
-    const planner = read("agents/planner.md");
+    const planner = readAgent("planner.md");
     expect(planner).toContain("(from spec.md <date>)");
     expect(planner).toContain("## Alternatives considered");
     expect(read("skills/plan/SKILL.md")).toContain("spec.md says `Status: accepted`");
   });
 
   test("reviewer checks the spec, security and running behaviour", () => {
-    const verifier = read("agents/verifier.md");
+    const verifier = readAgent("verifier.md");
     expect(verifier).toContain("spec.md");
     expect(verifier).toContain("Security");
     expect(verifier).toContain("run the app");
@@ -37,8 +38,8 @@ describe("change flow files", () => {
 describe("supervised run", () => {
   test("has a run skill that drives executor and verifier subagents with the routed model", () => {
     const skill = read("skills/run/SKILL.md");
-    expect(skill).toContain("cost-harness:executor");
-    expect(skill).toContain("cost-harness:verifier");
+    expect(skill).toContain("cost-harness-executor");
+    expect(skill).toContain("cost-harness-verifier");
     expect(skill).toContain("`model` parameter");
     expect(skill).toContain("SendMessage");
   });
@@ -46,7 +47,7 @@ describe("supervised run", () => {
   test("runs the checks hook when an executor subagent stops", () => {
     const hooks = JSON.parse(read("hooks/hooks.json"));
     expect(hooks.hooks.SubagentStop[0].matcher).toContain("executor");
-    expect(read("agents/executor.md")).toContain("maxTurns: 80");
+    expect(readAgent("executor.md")).toContain("maxTurns: 80");
   });
 });
 
@@ -59,9 +60,9 @@ test("plugin and package versions match, since Claude Code caches the plugin by 
 test("plan skill starts the planner as a visible foreground subagent instead of a hidden fork", () => {
   const skill = read("skills/plan/SKILL.md");
   expect(skill).not.toContain("context: fork");
-  expect(skill).toContain("Start the `cost-harness:planner` agent in the foreground");
+  expect(skill).toContain("Start the `cost-harness-planner` agent in the foreground");
 });
 
 test("planner never plans a step that ends with failing checks", () => {
-  expect(read("agents/planner.md")).toContain("Every step must end with its checks passing");
+  expect(readAgent("planner.md")).toContain("Every step must end with its checks passing");
 });
