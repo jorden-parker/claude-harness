@@ -35,13 +35,14 @@ test("update moves an old branch clone to main, pulls, and refreshes the plugin"
     return { status: 0, stdout: args[0] === "--version" ? "2.1.339 (Claude Code)" : "ok", stderr: "" };
   };
   const lines: string[] = [];
-  update({ home, repoRoot: clone, dryRun: false, platform: "linux", runClaude, now: new Date(), log: (line) => lines.push(line) });
+  let reinstalledFrom = "";
+  update({ home, repoRoot: clone, dryRun: false, platform: "linux", runClaude, now: new Date(), log: (line) => lines.push(line) }, (root) => { reinstalledFrom = root; });
+  expect(reinstalledFrom).toBe(clone);
 
   expect(git(clone, "branch", "--show-current")).toBe("main");
   expect(git(clone, "log", "-1", "--format=%s")).toBe("feat: new skill");
   expect(calls).toContainEqual(["plugin", "marketplace", "update", MARKETPLACE_NAME]);
   expect(calls).toContainEqual(["plugin", "uninstall", LEGACY_PLUGIN_ID]);
-  expect(calls).toContainEqual(["plugin", "install", PLUGIN_ID]);
   expect(PLUGIN_ID).toBe("cost-harness@claude-harness");
   expect(lines.join("\n")).toContain("/reload-plugins");
 });

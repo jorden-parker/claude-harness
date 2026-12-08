@@ -269,7 +269,13 @@ function gitIn(repoRoot: string, ...args: string[]): CommandResult {
   return { status: result.status ?? 1, stdout: (result.stdout ?? "").trim(), stderr: (result.stderr ?? "").trim() };
 }
 
-export function update(options: Options): void {
+// Runs install from the freshly pulled code in a new process, so one update applies everything it brought.
+function reinstallFromPulledCode(repoRoot: string): void {
+  const result = spawnSync(process.execPath, [join(repoRoot, "src", "cli.ts"), "install"], { stdio: "inherit", env: process.env });
+  if (result.status !== 0) throw new Error("install from the updated code failed; run harness install");
+}
+
+export function update(options: Options, reinstall: (repoRoot: string) => void = reinstallFromPulledCode): void {
   const repoRoot = options.repoRoot;
   const branch = gitIn(repoRoot, "branch", "--show-current").stdout;
   if (branch !== "main") {
@@ -287,6 +293,6 @@ export function update(options: Options): void {
   if (options.runClaude(["plugin", "uninstall", LEGACY_PLUGIN_ID]).status === 0) options.log(`Removed the old plugin name ${LEGACY_PLUGIN_ID}.`);
   options.runClaude(["plugin", "update", PLUGIN_ID]);
 
-  install(options);
+  reinstall(repoRoot);
   options.log("Updated. In a session that is already open, run /reload-plugins.");
 }
