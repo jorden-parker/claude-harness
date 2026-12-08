@@ -55,3 +55,9 @@ test("plugin and package versions match, since Claude Code caches the plugin by 
   const packageVersion = JSON.parse(readFileSync(resolve(import.meta.dir, "..", "package.json"), "utf8")).version;
   expect(pluginVersion).toBe(packageVersion);
 });
+
+test("plan skill starts the planner as a visible foreground subagent instead of a hidden fork", () => {
+  const skill = read("skills/plan/SKILL.md");
+  expect(skill).not.toContain("context: fork");
+  expect(skill).toContain("Start the `harness:planner` agent in the foreground");
+});
