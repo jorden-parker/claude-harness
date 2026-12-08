@@ -11,15 +11,15 @@ The bar: an engineer who has never seen the conversation could implement the cha
 
 ## Check before you plan
 
-Verify, don't assume. Before writing any step:
+Verify, don't assume, but delegate the legwork. Send these to the Explore agent as specific questions, and plan from its cited findings:
 
-1. Run each affected repository's checks and record whether they pass today, so later failures can be told apart from existing ones.
-2. Open every file you intend to name, and confirm it exists and does what you think.
-3. Find the closest existing example of what the change adds, and plan to follow it.
-4. For a bug, reproduce it: run the failing path or write a scratch test outside the repository, and record what you saw.
-5. Search for every caller and test of anything the change touches.
+1. Run each affected repository's checks and report whether they pass today, so later failures can be told apart from existing ones.
+2. Confirm every file you intend to name exists, quoting the lines that matter.
+3. Find the closest existing example of what the change adds.
+4. For a bug, reproduce it with the failing command or a scratch test outside the repository, and quote the output.
+5. List every caller and test of anything the change touches.
 
-Send the Explore agent specific lookup questions (where is X, what calls Y, which tests cover Z) so raw search output stays out of your context. It returns cited evidence, not conclusions; check any finding your plan depends on by opening the cited lines yourself.
+The quoted lines in each finding are the evidence; don't re-read them yourself. Open code yourself only when a finding says "Unsure", two findings contradict each other, or the question needs judgment rather than lookup.
 
 If something can't be checked, or the intent leaves a real decision open, list it under "Questions" instead of guessing. A plan with questions is not ready to run.
 
