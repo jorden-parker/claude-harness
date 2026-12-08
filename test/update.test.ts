@@ -16,7 +16,6 @@ test("update moves an old branch clone to main, pulls, and refreshes the plugin"
   const origin = join(root, "origin");
   mkdirSync(origin);
   cpSync(resolve(import.meta.dir, "..", "marketplace"), join(origin, "marketplace"), { recursive: true });
-  cpSync(resolve(import.meta.dir, "..", "agents"), join(origin, "agents"), { recursive: true });
   cpSync(resolve(import.meta.dir, "..", ".claude-plugin"), join(origin, ".claude-plugin"), { recursive: true });
   git(origin, "init", "-q", "-b", "main");
   git(origin, "add", "-A");

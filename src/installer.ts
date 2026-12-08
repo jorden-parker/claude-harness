@@ -14,8 +14,6 @@ import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
-// Installed as your own agents in ~/.claude/agents, so they load like any agent you write yourself.
-export const HARNESS_AGENT_ROLES = ["planner", "executor", "verifier"] as const;
 
 // Versions 0.3.0 to 0.4.2 named the plugin `cost-harness`.
 export const LEGACY_PLUGIN_ID = `cost-harness@${MARKETPLACE_NAME}`;
@@ -141,7 +139,7 @@ export function install(options: Options): void {
   } else {
     options.log(`- ${where.exploreAgent}: run the built-in Explore agent on Haiku`);
   }
-  options.log(`- ${join(where.claudeDir, "agents")}: add harness-planner, harness-executor and harness-verifier if absent`);
+  for (const oldAgent of priorState?.createdAgents ?? []) options.log(`- ${oldAgent}: remove, since the plugin now provides this agent`);
   options.log(`- ${where.workDir}: create the work folder as a git repository if missing`);
   if (options.dryRun) return;
 
@@ -184,23 +182,12 @@ export function install(options: Options): void {
   const createdExploreAgent = !exploreAgentTaken;
 
   for (const oldAgent of priorState?.createdAgents ?? []) {
-    if (existsSync(oldAgent) && !HARNESS_AGENT_ROLES.some((role) => oldAgent.endsWith(`/harness-${role}.md`))) {
+    if (existsSync(oldAgent)) {
       unlinkSync(oldAgent);
       options.log(`Removed the old agent file ${oldAgent}.`);
     }
   }
   const createdAgents: string[] = [];
-  for (const role of HARNESS_AGENT_ROLES) {
-    const target = join(where.claudeDir, "agents", `harness-${role}.md`);
-    const ownedBefore = priorState?.createdAgents?.includes(target) ?? false;
-    if (existsSync(target) && !ownedBefore) {
-      options.log(`  ! ${target} already exists and is left alone.`);
-      continue;
-    }
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, readFileSync(join(options.repoRoot, "agents", `${role}.md`), "utf8"));
-    createdAgents.push(target);
-  }
 
   createWorkDir(where.workDir);
 

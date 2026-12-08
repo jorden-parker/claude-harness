@@ -162,7 +162,7 @@ describe("runChange", () => {
     runChange(fixture.options());
     const reviews = fixture.calls.filter((call) => call.args.includes("--agent"));
     expect(reviews.length).toBe(2);
-    expect(reviews[0].args[reviews[0].args.indexOf("--agent") + 1]).toBe("harness-verifier");
+    expect(reviews[0].args[reviews[0].args.indexOf("--agent") + 1]).toBe("harness:verifier");
     expect(reviews[0].args).not.toContain("--resume");
   });
 

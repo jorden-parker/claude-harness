@@ -162,29 +162,24 @@ describe("install", () => {
     expect(readJson(settingsPath(fixture.home)).model).toBe("sonnet");
   });
 
-  test("installs the planner, executor and verifier as your own agents, and removes them on uninstall", () => {
+  test("leaves the planner, executor and verifier to the plugin instead of writing your own agents", () => {
     install(fixture.options());
     const agentsDir = join(fixture.home, ".claude", "agents");
-    for (const role of ["planner", "executor", "verifier"]) {
-      const text = readFileSync(join(agentsDir, `harness-${role}.md`), "utf8");
-      expect(text).toContain(`name: harness-${role}`);
-    }
-    uninstall(fixture.options());
     for (const role of ["planner", "executor", "verifier"]) expect(existsSync(join(agentsDir, `harness-${role}.md`))).toBe(false);
   });
 
-  test("replaces agent files an earlier version installed under the old names", () => {
+  test("removes agent files an earlier version copied to your agents folder", () => {
     const agentsDir = join(fixture.home, ".claude", "agents");
     install(fixture.options());
     const statePath = join(fixture.home, ".claude-harness", "install-state.json");
     const state = JSON.parse(readFileSync(statePath, "utf8"));
-    const oldFile = join(agentsDir, "cost-harness-planner.md");
-    writeFileSync(oldFile, "old");
-    state.createdAgents.push(oldFile);
+    const oldFiles = ["harness-planner.md", "cost-harness-planner.md"].map((name) => join(agentsDir, name));
+    for (const oldFile of oldFiles) writeFileSync(oldFile, "old");
+    state.createdAgents.push(...oldFiles);
     writeFileSync(statePath, JSON.stringify(state));
     install(fixture.options());
-    expect(existsSync(oldFile)).toBe(false);
-    expect(existsSync(join(agentsDir, "harness-planner.md"))).toBe(true);
+    for (const oldFile of oldFiles) expect(existsSync(oldFile)).toBe(false);
+    expect(JSON.parse(readFileSync(statePath, "utf8")).createdAgents).toEqual([]);
   });
 
   test("writes the runner's routing table and permissions file once, keeping your edits", () => {

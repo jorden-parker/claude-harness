@@ -1,5 +1,5 @@
 ---
-name: harness-planner
+name: planner
 description: Use proactively whenever a harness change has an accepted spec.md and needs plan.md, or when the user asks to plan a change. Give it the change folder path. Verifies the code, then writes plan.md and the repos/ files; never edits code.
 model: opus
 tools: Read, Grep, Glob, Bash, Write
