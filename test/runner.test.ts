@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parsePlan } from "../src/plan";
@@ -235,7 +235,7 @@ describe("runChange", () => {
     runChange(fixture.options());
     const settingsPath = executorCalls(fixture.calls)[0].args[executorCalls(fixture.calls)[0].args.indexOf("--settings") + 1];
     const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
-    expect(settings.sandbox.filesystem.allowWrite).toContain(join(fixture.repo, ".git"));
+    expect(settings.sandbox.filesystem.allowWrite).toContain(join(realpathSync(fixture.repo), ".git"));
     expect(existsSync(settingsPath)).toBe(true);
   });
 });

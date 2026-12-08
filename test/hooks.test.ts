@@ -122,13 +122,13 @@ describe("run-checks hook", () => {
   });
 
   test("uses the newest open change for the repository", () => {
-    fixture.addChange("2026-12-01-old", { checks: "echo old; exit 1" });
-    fixture.addChange("2026-12-08-new", { checks: "echo new; exit 1" });
-    fixture.addChange("2026-12-09-finished", { checks: "echo finished; exit 1" }, true);
+    fixture.addChange("2026-12-01-earlier", { checks: "echo earlier-change; exit 1" });
+    fixture.addChange("2026-12-08-latest", { checks: "echo latest-change; exit 1" });
+    fixture.addChange("2026-12-09-finished", { checks: "echo finished-change; exit 1" }, true);
     const result = runHook("run-checks.sh", {}, { HARNESS_WORK: fixture.workDir, CLAUDE_PROJECT_DIR: fixture.repo });
-    expect(result.stderr).toContain("new");
-    expect(result.stderr).not.toContain("old");
-    expect(result.stderr).not.toContain("finished");
+    expect(result.stderr).toContain("latest-change");
+    expect(result.stderr).not.toContain("earlier-change");
+    expect(result.stderr).not.toContain("finished-change");
   });
 
   test("does nothing outside a repository", () => {

@@ -14,10 +14,18 @@ case "$target" in
   /*) ;;
   *) target="$project_dir/$target" ;;
 esac
-target_dir=$(dirname "$target")
-[ -d "$target_dir" ] && target="$(cd "$target_dir" && pwd -P)/$(basename "$target")"
+# Resolve symlinks (macOS /var -> /private/var) through the deepest folder that exists.
+physical_path() {
+  local path="$1" rest=""
+  while [ ! -d "$path" ] && [ "$path" != "/" ]; do
+    rest="/$(basename "$path")$rest"
+    path=$(dirname "$path")
+  done
+  printf '%s%s\n' "$(cd "$path" && pwd -P)" "$rest"
+}
+target=$(physical_path "$target")
 
-worktree_root=$(git -C "$project_dir" rev-parse --show-toplevel)
+worktree_root=$(physical_path "$(git -C "$project_dir" rev-parse --show-toplevel)")
 while IFS= read -r locked || [ -n "$locked" ]; do
   [ -z "$locked" ] && continue
   if [ "$target" = "$worktree_root/$locked" ]; then
