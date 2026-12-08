@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const plugin = resolve(import.meta.dir, "..", "marketplace", "plugins", "harness");
+const read = (path: string) => readFileSync(join(plugin, path), "utf8");
+
+describe("change flow files", () => {
+  test("has intent, spec and plan skills in that order of hand-off", () => {
+    expect(read("skills/intent/SKILL.md")).toContain("/harness:spec");
+    expect(read("skills/spec/SKILL.md")).toContain("name: spec");
+    expect(read("skills/spec/SKILL.md")).toContain("/harness:plan");
+  });
+
+  test("spec template covers the sections the reviewer checks", () => {
+    const spec = read("skills/spec/SKILL.md");
+    for (const section of ["## Requirements", "## Design", "## Edge cases", "## Acceptance criteria", "## Out of scope", "## Concerns"]) {
+      expect(spec).toContain(section);
+    }
+  });
+
+  test("planner plans from the accepted spec and records alternatives", () => {
+    const planner = read("agents/planner.md");
+    expect(planner).toContain("(from spec.md <date>)");
+    expect(planner).toContain("## Alternatives considered");
+    expect(read("skills/plan/SKILL.md")).toContain("spec.md says `Status: accepted`");
+  });
+
+  test("reviewer checks the spec, security and running behaviour", () => {
+    const verifier = read("agents/verifier.md");
+    expect(verifier).toContain("spec.md");
+    expect(verifier).toContain("Security");
+    expect(verifier).toContain("run the app");
+  });
+});

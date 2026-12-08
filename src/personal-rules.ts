@@ -21,5 +21,5 @@ export const PERSONAL_RULES = `
 - If the repository documents its own commit convention, follow that instead.
 
 ### Harness
-- Harness working files (intent.md, plan.md, run records) live in the folder named by the HARNESS_WORK environment variable, never in a code repository.
+- Harness working files (intent.md, spec.md, plan.md, run records) live in the folder named by the HARNESS_WORK environment variable, never in a code repository.
 `;

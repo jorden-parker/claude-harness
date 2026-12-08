@@ -33,8 +33,6 @@ Status: draft
 ## Affected repositories
 - <repository name>: <local path> (checks: <command>, from `<file>:<line>`)
 ## Constraints
-## Acceptance criteria
-- <a checkable statement, such as "bun test passes and `cl version` prints the version">
 ## Context found
 - <files, patterns and tests found while exploring, with paths>
 ## Size
@@ -44,4 +42,4 @@ small | full, with one line on why
 
 ## Finish
 
-Show the file and ask: "Does this capture it?" Edit the same file in place for corrections; git keeps the history. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. Then say the next step: `/harness:plan <folder name>` for a full change, or implement it directly, tests first, for a small one.
+Show the file and ask: "Does this capture it?" Edit the same file in place for corrections; git keeps the history. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. Then say the next step: `/harness:spec <folder name>` for a full change, or implement it directly, tests first, for a small one.
