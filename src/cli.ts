@@ -3,18 +3,20 @@ import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { install, uninstall, defaultRunClaude, type Options } from "./installer";
+import { install, uninstall, update, defaultRunClaude, type Options } from "./installer";
 import { parsePlan } from "./plan";
 import { loadRouting } from "./routing";
 import { runChange, defaultClaude, defaultRunChecks, executorPrompt, tail } from "./runner";
 
 const USAGE = `Usage: harness <install|uninstall> [--dry-run] [--work-dir <path>]
+       harness update
        harness run <change folder> [--dry-run]
        harness prompt <change folder> <step> [--handoff <file>]
        harness checks <change folder> <step>
 
   install     Install the harness plugin, settings and personal rules
   uninstall   Remove everything install added, restoring earlier values
+  update      Pull the latest harness onto main, refresh the plugin and reapply install
   --dry-run   Show what would change without changing anything
   --work-dir  Where to keep harness working files (default: ~/harness-work)
   run         Run a planned change step by step, routing each step to a model
@@ -111,6 +113,7 @@ function main(argv: string[]): number {
   try {
     if (command === "install") install(options);
     else if (command === "uninstall") uninstall(options);
+    else if (command === "update") update(options);
     else {
       console.log(USAGE);
       return command ? 1 : 0;

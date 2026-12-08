@@ -18,7 +18,9 @@ harness install
 
 To remove everything the installer added and restore your earlier settings: `harness uninstall` (also takes `--dry-run`). Your harness-work folder is kept.
 
-Keep the clone where it is: Claude Code loads the plugin from this folder. Pull to update.
+Keep the clone where it is: Claude Code loads the plugin from this folder.
+
+To update: `harness update`. It switches the clone to `main`, pulls, refreshes the plugin (`claude plugin marketplace update claude-harness` and `claude plugin update harness@claude-harness`), and reapplies the install. Then start a new session, or run `/reload-plugins` in an open one.
 
 Install does six things:
 

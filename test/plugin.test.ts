@@ -49,3 +49,9 @@ describe("supervised run", () => {
     expect(read("agents/executor.md")).toContain("maxTurns: 80");
   });
 });
+
+test("plugin and package versions match, since Claude Code caches the plugin by version", () => {
+  const pluginVersion = JSON.parse(read(".claude-plugin/plugin.json")).version;
+  const packageVersion = JSON.parse(readFileSync(resolve(import.meta.dir, "..", "package.json"), "utf8")).version;
+  expect(pluginVersion).toBe(packageVersion);
+});

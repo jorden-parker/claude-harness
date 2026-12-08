@@ -241,3 +241,30 @@ export function uninstall(options: Options): void {
   unlinkSync(where.state);
   options.log("Done.");
 }
+
+function gitIn(repoRoot: string, ...args: string[]): CommandResult {
+  const result = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
+  return { status: result.status ?? 1, stdout: (result.stdout ?? "").trim(), stderr: (result.stderr ?? "").trim() };
+}
+
+export function update(options: Options): void {
+  const repoRoot = options.repoRoot;
+  const branch = gitIn(repoRoot, "branch", "--show-current").stdout;
+  if (branch !== "main") {
+    if (gitIn(repoRoot, "status", "--porcelain").stdout) throw new Error(`the clone is on ${branch} with uncommitted changes; commit or stash them, then run update again`);
+    options.log(`Switching the clone from ${branch} to main.`);
+    const checkout = gitIn(repoRoot, "checkout", "-q", "main");
+    if (checkout.status !== 0) throw new Error(`git checkout main failed: ${checkout.stderr}`);
+  }
+  const pull = gitIn(repoRoot, "pull", "--ff-only", "-q");
+  if (pull.status !== 0) throw new Error(`git pull failed: ${pull.stderr}`);
+  options.log(`Clone is at ${gitIn(repoRoot, "log", "-1", "--format=%h %s").stdout}.`);
+
+  for (const args of [["plugin", "marketplace", "update", MARKETPLACE_NAME], ["plugin", "update", PLUGIN_ID]]) {
+    const result = options.runClaude(args);
+    if (result.status !== 0) options.log(`  ! claude ${args.join(" ")}: ${(result.stderr || result.stdout).trim()}`);
+  }
+
+  install(options);
+  options.log("Updated. In a session that is already open, run /reload-plugins.");
+}
