@@ -11,9 +11,12 @@ Needs [Bun](https://bun.sh) and Claude Code.
 ```sh
 git clone https://github.com/jorden-parker/claude-harness.git ~/src/claude-harness
 cd ~/src/claude-harness
-bun src/cli.ts install --dry-run   # shows every change, makes none
-bun src/cli.ts install
+bun link                    # puts the `harness` command on your PATH (~/.bun/bin)
+harness install --dry-run   # shows every change, makes none
+harness install
 ```
+
+To remove everything the installer added and restore your earlier settings: `harness uninstall` (also takes `--dry-run`). Your harness-work folder is kept.
 
 Keep the clone where it is: Claude Code loads the plugin from this folder. Pull to update.
 
