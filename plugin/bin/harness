@@ -1,2 +1,10 @@
 #!/bin/sh
-exec bun "$(dirname "$0")/../src/cli.ts" "$@"
+launcher=$0
+while [ -L "$launcher" ]; do
+  target=$(readlink "$launcher") || exit 1
+  case $target in
+    /*) launcher=$target ;;
+    *) launcher=$(dirname "$launcher")/$target ;;
+  esac
+done
+exec bun "$(dirname "$launcher")/../src/cli.ts" "$@"

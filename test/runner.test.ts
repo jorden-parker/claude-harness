@@ -40,6 +40,8 @@ type FakeBehaviour = {
   checksPassAfter?: (calls: ClaudeCall[]) => boolean;
   verdict?: (call: ClaudeCall, calls: ClaudeCall[]) => "pass" | "fail";
   cost?: number;
+  sessionFails?: (call: ClaudeCall) => boolean;
+  reviewText?: string;
 };
 
 function makeFixture() {
@@ -68,10 +70,12 @@ function makeFixture() {
         calls.push(call);
         const isReview = call.args.includes("--agent");
         const verdict = isReview ? (behaviour.verdict?.(call, calls) ?? "pass") : undefined;
-        const result = isReview ? `Blocking: none\nVERDICT: ${verdict}` : "done";
+        const result = isReview ? (behaviour.reviewText ?? `Blocking: none\nVERDICT: ${verdict}`) : "done";
+        const failed = behaviour.sessionFails?.(call) ?? false;
+        const cost = (behaviour.cost ?? 0.1) * (call.args.includes("--resume") ? 2 : 1);
         return {
-          status: 0,
-          stdout: JSON.stringify({ type: "result", subtype: "success", is_error: false, result, session_id: `session-${calls.length}`, total_cost_usd: behaviour.cost ?? 0.1 }),
+          status: failed ? 1 : 0,
+          stdout: JSON.stringify({ type: "result", subtype: failed ? "error_during_execution" : "success", is_error: failed, result, session_id: `session-${calls.length}`, total_cost_usd: cost }),
           stderr: "",
         };
       },
@@ -104,8 +108,8 @@ describe("parsePlan", () => {
 });
 
 describe("routing", () => {
-  test("starts every task type on Haiku and escalates straight to Opus", () => {
-    for (const ladder of Object.values(DEFAULT_ROUTING.ladders)) expect(ladder).toEqual(["haiku", "opus"]);
+  test("starts every task type on Sonnet and escalates straight to Opus", () => {
+    for (const ladder of Object.values(DEFAULT_ROUTING.ladders)) expect(ladder).toEqual(["sonnet", "opus"]);
     expect(DEFAULT_ROUTING.stepBudgetUsd).toEqual({ haiku: 0.5, sonnet: 2, opus: 4 });
     expect(DEFAULT_ROUTING.changeBudgetUsd).toBe(10);
   });
@@ -135,15 +139,15 @@ describe("runChange", () => {
     fixture = makeFixture();
   });
 
-  test("runs each step on Haiku first with its budget cap, without prompts, in the repository", () => {
+  test("runs each step on Sonnet first with its budget cap, without prompts, in the repository", () => {
     const result = runChange(fixture.options());
     expect(result.status).toBe("done");
     const executors = executorCalls(fixture.calls);
-    expect(executors.map(modelOf)).toEqual(["haiku", "haiku"]);
+    expect(executors.map(modelOf)).toEqual(["sonnet", "sonnet"]);
     const first = executors[0];
     expect(first.cwd).toBe(fixture.repo);
     expect(first.args).toContain("-p");
-    expect(first.args[first.args.indexOf("--max-budget-usd") + 1]).toBe("0.5");
+    expect(first.args[first.args.indexOf("--max-budget-usd") + 1]).toBe("2");
     expect(first.args[first.args.indexOf("--permission-mode") + 1]).toBe("dontAsk");
     expect(first.args[first.args.indexOf("--output-format") + 1]).toBe("json");
     expect(first.args).toContain("--settings");
@@ -170,8 +174,8 @@ describe("runChange", () => {
     const result = runChange(fixture.options({ checksPassAfter: (calls) => executorCalls(calls).length >= 2 }));
     expect(result.status).toBe("done");
     const executors = executorCalls(fixture.calls);
-    expect(executors.slice(0, 2).map(modelOf)).toEqual(["haiku", "opus"]);
-    const handoff = join(fixture.changeDir, "handoffs", "step-1-haiku.md");
+    expect(executors.slice(0, 2).map(modelOf)).toEqual(["sonnet", "opus"]);
+    const handoff = join(fixture.changeDir, "handoffs", "step-1-sonnet.md");
     expect(readFileSync(handoff, "utf8")).toContain("expected 2, got 3");
     expect(executors[1].args[1]).toContain(handoff);
   });
@@ -182,41 +186,85 @@ describe("runChange", () => {
     const executors = executorCalls(fixture.calls);
     expect(executors[1].args).toContain("--resume");
     expect(executors[1].args[executors[1].args.indexOf("--resume") + 1]).toBe("session-1");
-    expect(modelOf(executors[1])).toBe("haiku");
+    expect(modelOf(executors[1])).toBe("sonnet");
     expect(executors[1].args[1]).toContain("VERDICT: fail");
+    const lines = readFileSync(join(fixture.changeDir, "run-log.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    expect(lines.find((line) => line.phase === "resume").costUsd).toBe(0.1);
   });
 
   test("escalates when the review still fails after the resume", () => {
     let reviews = 0;
     runChange(fixture.options({ verdict: () => (++reviews <= 2 ? "fail" : "pass") }));
-    expect(executorCalls(fixture.calls).slice(0, 3).map(modelOf)).toEqual(["haiku", "haiku", "opus"]);
+    expect(executorCalls(fixture.calls).slice(0, 3).map(modelOf)).toEqual(["sonnet", "sonnet", "opus"]);
   });
 
   test("stops for you when Opus fails, and records the step as a benchmark candidate", () => {
     const result = runChange(fixture.options({ checksPassAfter: () => false }));
     expect(result.status).toBe("needs-you");
-    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["haiku", "opus"]);
+    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["sonnet", "opus"]);
     expect(readFileSync(join(fixture.workDir, "benchmark-candidates.md"), "utf8")).toContain("2026-12-08-verbose-flag step 1");
   });
 
-  test("debug steps go from Haiku straight to Opus", () => {
+  test("escalates a failed executor even if the checks would pass", () => {
+    const result = runChange(fixture.options({ sessionFails: (call) => !call.args.includes("--agent") && modelOf(call) === "sonnet" }));
+    expect(result.status).toBe("done");
+    expect(fixture.calls.slice(0, 3).map(modelOf)).toEqual(["sonnet", "opus", "sonnet"]);
+    expect(fixture.calls[1].args[1]).toContain("step-1-sonnet.md");
+  });
+
+  test("escalates a failed repair and preserves its diagnostics", () => {
+    let reviews = 0;
+    const result = runChange(fixture.options({
+      verdict: () => (++reviews === 1 ? "fail" : "pass"),
+      sessionFails: (call) => call.args.includes("--resume"),
+    }));
+    expect(result.status).toBe("done");
+    expect(executorCalls(fixture.calls).slice(0, 3).map(modelOf)).toEqual(["sonnet", "sonnet", "opus"]);
+    expect(fixture.calls[3].args[1]).toContain("step-1-sonnet.md");
+  });
+
+  test("does not accept a pass from a failed session or outside the final verdict line", () => {
+    for (const behaviour of [
+      { sessionFails: (call: ClaudeCall) => call.args.includes("--agent") },
+      { reviewText: "Quoted example: VERDICT: pass\nNo verdict yet." },
+      { reviewText: "VERDICT: passing would require another check" },
+    ]) {
+      const reviewFixture = makeFixture();
+      const result = runChange(reviewFixture.options(behaviour));
+      expect(result.status).toBe("needs-you");
+      expect(result.message).toContain("valid verdict");
+      expect(reviewFixture.calls).toHaveLength(2);
+    }
+  });
+
+  test("stops spending if a Claude call returns no usable cost", () => {
+    const options = fixture.options();
+    const claude = options.claude;
+    options.claude = (call) => ({ ...claude(call), stdout: "not JSON" });
+    const result = runChange(options);
+    expect(result.status).toBe("needs-you");
+    expect(result.message).toContain("reported spend excludes this call");
+    expect(fixture.calls).toHaveLength(1);
+  });
+
+  test("debug steps go from Sonnet straight to Opus", () => {
     writeFileSync(join(fixture.changeDir, "plan.md"), PLAN.replace("dev-tool · tests ·", "dev-tool · debug ·"));
     runChange(fixture.options({ checksPassAfter: () => false }));
-    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["haiku", "opus"]);
+    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["sonnet", "opus"]);
   });
 
   test("stops when the change budget is spent", () => {
     const result = runChange(fixture.options({ cost: 10, checksPassAfter: () => false }));
     expect(result.status).toBe("over-budget");
     const caps = executorCalls(fixture.calls).map((call) => Number(call.args[call.args.indexOf("--max-budget-usd") + 1]));
-    expect(caps).toEqual([0.5]);
+    expect(caps).toEqual([2]);
   });
 
   test("writes a run log line for every call", () => {
     runChange(fixture.options());
     const lines = readFileSync(join(fixture.changeDir, "run-log.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
     expect(lines.map((line) => line.phase)).toEqual(["execute", "checks", "review", "execute", "checks", "review"]);
-    expect(lines[0]).toMatchObject({ step: 1, model: "haiku", costUsd: 0.1 });
+    expect(lines[0]).toMatchObject({ step: 1, model: "sonnet", costUsd: 0.1 });
   });
 
   test("refuses a plan with open questions or a spec that isn't accepted", () => {

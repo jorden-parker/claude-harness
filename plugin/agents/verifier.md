@@ -1,6 +1,8 @@
 ---
 name: verifier
 description: Use proactively after an executor step passes its checks, to review that step in a fresh context against spec.md and plan.md. Give it the change folder, repository path, step text and starting commit. Reports findings and a VERDICT; never fixes.
+model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Bash
 ---
 

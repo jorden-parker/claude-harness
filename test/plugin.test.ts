@@ -40,7 +40,7 @@ describe("supervised run", () => {
     const skill = read("skills/run/SKILL.md");
     expect(skill).toContain("`harness:executor`");
     expect(skill).toContain("`harness:verifier`");
-    expect(skill).toContain("`model` parameter");
+    expect(skill).toContain("`model` and `effort` parameters");
     expect(skill).toContain("SendMessage");
   });
 

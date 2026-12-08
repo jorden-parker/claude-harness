@@ -15,18 +15,15 @@ export type Routing = {
 
 export const ROUTING_FILE = "routing.json";
 
-// Interim Stage 2 benchmark results, Dec 8: Haiku is the cheapest correct model in every category,
-// and Sonnet was never the cheapest fix after a Haiku failure, so every ladder goes Haiku -> Opus.
-// The final repeat results retune routing.json, not this file.
 export const DEFAULT_ROUTING: Routing = {
   ladders: {
-    explore: ["haiku", "opus"],
-    tests: ["haiku", "opus"],
-    edit: ["haiku", "opus"],
-    debug: ["haiku", "opus"],
+    explore: ["sonnet", "opus"],
+    tests: ["sonnet", "opus"],
+    edit: ["sonnet", "opus"],
+    debug: ["sonnet", "opus"],
   },
   stepBudgetUsd: { haiku: 0.5, sonnet: 2, opus: 4 },
-  // Passed explicitly so runner steps don't inherit the main session's low effort; medium is Opus's default, as benchmarked.
+  // Set effort explicitly so execution and review use the same settings in both run modes.
   stepEffort: { haiku: "medium", sonnet: "medium", opus: "medium" },
   changeBudgetUsd: 10,
   reviewerModel: "sonnet",

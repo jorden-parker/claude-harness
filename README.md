@@ -1,8 +1,6 @@
 # claude-harness
 
-A Claude Code harness for doing work on the cheapest model that can do it reliably, with checks that decide when to bring in a stronger one.
-
-A Claude Code plugin with the planning skills, the planner, executor and verifier agents, two hooks, and a runner that sends each planned step to the cheapest model that can do it.
+A Claude Code plugin for planning and running changes. By default, Opus writes the plan, Sonnet starts each implementation step, and Opus takes over when execution, checks, or review require escalation.
 
 ## Install
 
@@ -36,25 +34,27 @@ changes/<date>-<slug>/repos/<repository>/locked-tests   bug fixes only: reproduc
 
 Two ways to run an accepted plan:
 
-- **Supervised: `/harness:run <change>`** in Claude Code. Your session starts an `executor` subagent per step on the model from `routing.json`, runs the checks, has the `verifier` review, resumes the executor once with review findings, and escalates with a handoff, all in front of you so you can interrupt and steer. Subagents use your session's permissions, and there is no hard dollar cap per step (each executor stops after 80 turns).
-- **Unattended: `harness run <change>`** in a terminal, described below, with sandboxed sessions and hard spending caps.
+- **Supervised: `/harness:run <change>`** in Claude Code. Your session starts an `executor` subagent per step on the model from `routing.json`, runs the checks, has the `verifier` review, resumes the executor once with review findings, and escalates with a handoff, all in front of you so you can interrupt and steer. Subagents use your session's permissions, and the unattended spending limits do not apply (each executor stops after 80 turns).
+- **Unattended: `harness run <change>`** in a terminal, described below, with sandboxed Claude sessions and estimated spending limits.
 
 ```
 /harness:intent  ->  /harness:spec  ->  /harness:plan  ->  harness run <change folder>
 ```
 
-`harness run <change> --dry-run` shows each step's model ladder and spending caps. For each step the runner:
+`harness run <change> --dry-run` shows each step's model and effort ladder, the reviewer, and estimated spending limits. For each step the runner:
 
 1. Starts `claude -p` in the step's repository on the first model in its ladder, with `--permission-mode dontAsk`, `--max-budget-usd` and the runner settings file.
-2. Runs the repository's checks. If they fail, it writes a handoff file and moves one model up.
-3. When checks pass, runs the `verifier` agent once in a fresh session. If it fails the step, the runner resumes the same session once with the findings; if it still fails, it moves one model up with a handoff.
-4. Stops for you if the top model fails (and adds the step to `benchmark-candidates.md`), or when the change budget is spent.
+2. Runs the repository's checks after a successful executor call. If the executor or checks fail, it writes a handoff and moves to the next model.
+3. When checks pass, runs the `verifier` in a fresh session. Completion requires a successful review whose final line is `VERDICT: pass`. A `VERDICT: fail` result gives the same executor one chance to fix the findings before escalation.
+4. Stops if the top model fails (and adds the step to `benchmark-candidates.md`), the verifier cannot return a valid verdict, the reported cost is unavailable, or the run budget is spent.
+
+The runner limits each execution, review and repair call to the smaller of its model's call limit and the remaining run budget. A resumed session reports cumulative cost, so the runner counts only the increase since its first call. Each invocation starts a fresh budget. Claude Code uses a client-side estimate and spending can exceed a limit before the CLI stops. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference#flags)
 
 Every call is logged to `run-log.jsonl` in the change folder. Steps are committed but never pushed; review the diff before merging.
 
 Two optional files in the work folder override the defaults:
 
-- `routing.json`: the model ladder for each task type (explore, tests, edit, debug), per-step caps (Haiku $0.50, Sonnet $2, Opus $4), the $10 change cap, and the reviewer model. The defaults come from interim benchmark results: Haiku first everywhere, escalating straight to Opus; Sonnet was never the cheapest fix.
+- `routing.json` sets each task type's model ladder, per-model call limits (`stepBudgetUsd`), per-model effort (`stepEffort`), the run budget (`changeBudgetUsd`), and the reviewer (`reviewerModel`). Every default ladder starts at Sonnet and escalates to Opus. The reviewer defaults to Sonnet and effort defaults to medium. Unattended limits are $2 per Sonnet call and $4 per Opus call, with $10 per run. You can still opt into Haiku in an override, with a default call limit of $0.50. Supervised model and effort overrides use the Agent tool and require Claude Code v2.1.292 or later. [Subagent effort settings](https://code.claude.com/docs/en/sub-agents#choose-an-effort-level)
 - `runner-settings.json`: what runner sessions may do. Bash runs only inside the sandbox; edits are allowed in the repository and the work folder; `.env` files, `~/.ssh`, `~/.aws`, `git push` and web access are denied. Your own and your employer's settings still apply on top, and managed settings always win.
 
 ## What's in the plugin

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parsePlan } from "./plan";
 import { loadRouting } from "./routing";
-import { runChange, defaultClaude, defaultRunChecks, executorPrompt, tail } from "./runner";
+import { runChange, defaultClaude, defaultRunChecks, executorPrompt, readyPlan, tail } from "./runner";
 
 const USAGE = `Usage: harness run <change folder> [--dry-run]
        harness prompt <change folder> <step> [--handoff <file>]
@@ -60,13 +60,16 @@ function run(changeName: string | undefined, dryRun: boolean): number {
   const changeDir = changeFolder(changeName);
   const routing = loadRouting(workDir);
   if (dryRun) {
-    const plan = parsePlan(readFileSync(join(changeDir, "plan.md"), "utf8"));
+    const plan = readyPlan(changeDir);
+    if (typeof plan === "string") {
+      console.error(`Not ready: ${plan}`);
+      return 1;
+    }
     for (const step of plan.steps) {
-      const ladder = routing.ladders[step.taskType].map((model) => `${model} ($${routing.stepBudgetUsd[model]})`).join(" -> ");
+      const ladder = routing.ladders[step.taskType].map((model) => `${model} (${routing.stepEffort[model]}, $${routing.stepBudgetUsd[model]}/call)`).join(" -> ");
       console.log(`step ${step.number} · ${step.repository} · ${step.taskType}: ${ladder}`);
     }
-    console.log(`Change budget: $${routing.changeBudgetUsd}. Reviewer: ${routing.reviewerModel}.`);
-    if (plan.openQuestions.length > 0) console.log("Not ready: plan.md has open questions.");
+    console.log(`Unattended run budget: $${routing.changeBudgetUsd}. Reviewer: ${routing.reviewerModel} (${routing.stepEffort[routing.reviewerModel]}, $${routing.stepBudgetUsd[routing.reviewerModel]}/call).`);
     return 0;
   }
   const result = runChange({

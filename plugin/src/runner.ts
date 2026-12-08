@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { parsePlan, type PlanStep } from "./plan";
+import { parsePlan, type Plan, type PlanStep } from "./plan";
 import type { Model, Routing } from "./routing";
 import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 
@@ -22,7 +22,7 @@ export type RunOptions = {
 export type RunStatus = "done" | "needs-you" | "over-budget" | "refused";
 export type RunResult = { status: RunStatus; totalCostUsd: number; message: string };
 
-type SessionResult = { sessionId?: string; costUsd: number; text: string; ok: boolean };
+type SessionResult = { sessionId?: string; costUsd?: number; text: string; ok: boolean };
 
 const CHECKS_OUTPUT_LINES = 80;
 
@@ -53,14 +53,17 @@ function gitOutput(cwd: string, ...args: string[]): string {
 function parseSession(output: ClaudeOutput): SessionResult {
   try {
     const json = JSON.parse(output.stdout);
+    const cost = json.total_cost_usd;
+    const ok = output.status === 0 && json.subtype === "success" && json.is_error === false;
+    const diagnostics = Array.isArray(json.errors) ? json.errors.join("\n") : "";
     return {
-      sessionId: json.session_id,
-      costUsd: Number(json.total_cost_usd ?? 0),
-      text: String(json.result ?? ""),
-      ok: output.status === 0 && json.subtype === "success" && !json.is_error,
+      sessionId: typeof json.session_id === "string" ? json.session_id : undefined,
+      costUsd: typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : undefined,
+      text: ok ? String(json.result ?? "") : [json.result, diagnostics, output.stderr].filter(Boolean).join("\n") || String(json.subtype ?? ""),
+      ok,
     };
   } catch {
-    return { costUsd: 0, text: `${output.stdout}\n${output.stderr}`.trim(), ok: false };
+    return { text: `${output.stdout}\n${output.stderr}`.trim(), ok: false };
   }
 }
 
@@ -103,6 +106,24 @@ function writeHandoff(path: string, model: Model, step: PlanStep, session: Sessi
   writeFileSync(path, parts.join("\n") + "\n");
 }
 
+export function readyPlan(changeDir: string): Plan | string {
+  const specPath = join(changeDir, "spec.md");
+  const planPath = join(changeDir, "plan.md");
+  if (!existsSync(specPath) || statusLine(readFileSync(specPath, "utf8")) !== "accepted") return "spec.md is missing or not accepted. Run /harness:spec first.";
+  if (!existsSync(planPath)) return "plan.md is missing. Run /harness:plan first.";
+  if (existsSync(join(changeDir, "DONE"))) return "this change is marked DONE.";
+  const plan = parsePlan(readFileSync(planPath, "utf8"));
+  if (plan.openQuestions.length > 0) return `plan.md has open questions: ${plan.openQuestions.join("; ")}`;
+  if (plan.steps.length === 0) return "plan.md has no steps in the form `1. <repository> · <task type> · <what to do>`.";
+  return plan;
+}
+
+function reviewVerdict(session: SessionResult): "VERDICT: pass" | "VERDICT: fail" | undefined {
+  if (!session.ok) return undefined;
+  const verdict = session.text.trimEnd().split("\n").at(-1)?.trim();
+  if (verdict === "VERDICT: pass" || verdict === "VERDICT: fail") return verdict;
+}
+
 export function runChange(options: RunOptions): RunResult {
   const { changeDir, routing } = options;
   const change = basename(changeDir);
@@ -113,15 +134,10 @@ export function runChange(options: RunOptions): RunResult {
     return { status: "refused", totalCostUsd, message };
   };
 
-  const specPath = join(changeDir, "spec.md");
-  const planPath = join(changeDir, "plan.md");
-  if (!existsSync(specPath) || statusLine(readFileSync(specPath, "utf8")) !== "accepted") return refuse("spec.md is missing or not accepted. Run /harness:spec first.");
-  if (!existsSync(planPath)) return refuse("plan.md is missing. Run /harness:plan first.");
-  if (existsSync(join(changeDir, "DONE"))) return refuse("this change is marked DONE.");
-  const plan = parsePlan(readFileSync(planPath, "utf8"));
-  if (plan.openQuestions.length > 0) return refuse(`plan.md has open questions: ${plan.openQuestions.join("; ")}`);
-  if (plan.steps.length === 0) return refuse("plan.md has no steps in the form `1. <repository> · <task type> · <what to do>`.");
+  const plan = readyPlan(changeDir);
+  if (typeof plan === "string") return refuse(plan);
 
+  if (!Number.isFinite(routing.changeBudgetUsd) || routing.changeBudgetUsd <= 0) return refuse("changeBudgetUsd must be a finite, positive dollar amount.");
   const baseSettings = existsSync(join(options.workDir, RUNNER_SETTINGS_FILE))
     ? JSON.parse(readFileSync(join(options.workDir, RUNNER_SETTINGS_FILE), "utf8"))
     : runnerSettings(options.workDir);
@@ -155,13 +171,29 @@ export function runChange(options: RunOptions): RunResult {
     let stepDone = false;
 
     for (const model of ladder) {
-      const callClaude = (prompt: string, callModel: Model, extra: string[]): SessionResult | undefined => {
+      const callClaude = (
+        phase: "execute" | "resume" | "review", prompt: string, callModel: Model,
+        extra: string[], previousCost = 0,
+      ): SessionResult | RunResult => {
         const remaining = routing.changeBudgetUsd - totalCostUsd;
-        if (remaining <= 0) return undefined;
-        const cap = Math.min(routing.stepBudgetUsd[callModel], remaining);
+        if (remaining <= 0) {
+          return { status: "over-budget", totalCostUsd, message: `The $${routing.changeBudgetUsd} run budget is spent, at step ${step.number}.` };
+        }
+        const callBudget = routing.stepBudgetUsd[callModel];
+        if (!Number.isFinite(callBudget) || callBudget <= 0) return refuse(`stepBudgetUsd for ${callModel} must be a finite, positive dollar amount.`);
+        const cap = Math.min(callBudget, remaining);
         const args = ["-p", prompt, "--model", callModel, "--effort", routing.stepEffort[callModel], "--output-format", "json", "--max-budget-usd", String(cap), "--permission-mode", "dontAsk", "--settings", settingsPath, ...extra];
         const session = parseSession(options.claude({ args, cwd: repoPath }));
-        totalCostUsd += session.costUsd;
+        // Claude's reported session total includes earlier calls when resuming.
+        const costUsd = session.costUsd === undefined || session.costUsd < previousCost ? null : session.costUsd - previousCost;
+        const passed = phase === "review" ? reviewVerdict(session) === "VERDICT: pass" : undefined;
+        logEntry({ step: step.number, phase, model: callModel, costUsd, ok: session.ok, sessionId: session.sessionId, passed });
+        if (costUsd === null) {
+          const path = join(changeDir, "handoffs", `step-${step.number}-${phase}-${callModel}.md`);
+          writeHandoff(path, callModel, step, session);
+          return { status: "needs-you", totalCostUsd, message: `Claude did not report a usable cost for step ${step.number} (${phase}). The reported spend excludes this call. See ${path}.` };
+        }
+        totalCostUsd += costUsd;
         return session;
       };
 
@@ -171,32 +203,35 @@ export function runChange(options: RunOptions): RunResult {
         return checks;
       };
 
-      const review = (): { passed: boolean; text: string } | undefined => {
-        const session = callClaude(reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "harness:verifier"]);
-        if (!session) return undefined;
-        const passed = /VERDICT:\s*pass/i.test(session.text);
-        logEntry({ step: step.number, phase: "review", model: routing.reviewerModel, costUsd: session.costUsd, passed });
-        return { passed, text: session.text };
+      const review = (): { passed: boolean; text: string } | RunResult => {
+        const session = callClaude("review", reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "harness:verifier"]);
+        if ("status" in session) return session;
+        const verdict = reviewVerdict(session);
+        if (!verdict) {
+          const path = join(changeDir, "handoffs", `step-${step.number}-review-${routing.reviewerModel}.md`);
+          writeHandoff(path, routing.reviewerModel, step, session);
+          return { status: "needs-you", totalCostUsd, message: `The verifier did not complete with a valid verdict for step ${step.number}. See ${path}.` };
+        }
+        return { passed: verdict === "VERDICT: pass", text: session.text };
       };
 
       options.log(`step ${step.number} (${step.taskType}) on ${model}`);
-      const session = callClaude(executorPrompt(step, changeDir, handoff), model, []);
-      if (!session) return { status: "over-budget", totalCostUsd, message: `The $${routing.changeBudgetUsd} change budget is spent, at step ${step.number}.` };
-      logEntry({ step: step.number, phase: "execute", model, costUsd: session.costUsd, ok: session.ok, sessionId: session.sessionId });
-
-      let checks = checksNow();
+      const execution = callClaude("execute", executorPrompt(step, changeDir, handoff), model, []);
+      if ("status" in execution) return execution;
+      let session = execution;
+      let checks = session.ok ? checksNow() : undefined;
       let reviewText: string | undefined;
-      if (checks.passed) {
+      if (checks?.passed) {
         let verdict = review();
-        if (!verdict) return { status: "over-budget", totalCostUsd, message: `The $${routing.changeBudgetUsd} change budget is spent, at step ${step.number}.` };
+        if ("status" in verdict) return verdict;
         if (!verdict.passed && session.sessionId) {
           const resumePrompt = `A fresh-context reviewer found problems with this step. Fix the blocking findings, rerun the checks, and commit.\n\n${verdict.text}`;
-          const resumed = callClaude(resumePrompt, model, ["--resume", session.sessionId]);
-          if (!resumed) return { status: "over-budget", totalCostUsd, message: `The $${routing.changeBudgetUsd} change budget is spent, at step ${step.number}.` };
-          logEntry({ step: step.number, phase: "resume", model, costUsd: resumed.costUsd, ok: resumed.ok, sessionId: resumed.sessionId });
-          checks = checksNow();
-          verdict = checks.passed ? review() : { passed: false, text: verdict.text };
-          if (!verdict) return { status: "over-budget", totalCostUsd, message: `The $${routing.changeBudgetUsd} change budget is spent, at step ${step.number}.` };
+          const resumed = callClaude("resume", resumePrompt, model, ["--resume", session.sessionId], session.costUsd);
+          if ("status" in resumed) return resumed;
+          session = resumed;
+          checks = session.ok ? checksNow() : undefined;
+          if (checks?.passed) verdict = review();
+          if ("status" in verdict) return verdict;
         }
         if (verdict.passed) {
           stepDone = true;

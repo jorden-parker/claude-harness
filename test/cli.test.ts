@@ -49,3 +49,22 @@ describe("harness checks", () => {
     expect(result.stdout).toContain("expected 2, got 3");
   });
 });
+
+describe("harness run --dry-run", () => {
+  test("shows effective model and effort with partial routing overrides", () => {
+    const { workDir } = setUp("true");
+    writeFileSync(join(workDir, "routing.json"), JSON.stringify({ stepEffort: { opus: "high" } }));
+    const result = harness(workDir, "run", "2026-12-08-flag", "--dry-run");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("sonnet (medium, $2/call) -> opus (high, $4/call)");
+    expect(result.stdout).toContain("Reviewer: sonnet (medium, $2/call)");
+  });
+
+  test("refuses an unaccepted spec before displaying routing", () => {
+    const { workDir, changeDir } = setUp("true");
+    writeFileSync(join(changeDir, "spec.md"), "Status: draft\n");
+    const result = harness(workDir, "run", "2026-12-08-flag", "--dry-run");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("not accepted");
+  });
+});
