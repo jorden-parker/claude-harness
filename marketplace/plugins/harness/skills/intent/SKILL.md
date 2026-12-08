@@ -14,8 +14,8 @@ The harness work folder is in the `HARNESS_WORK` environment variable (run `echo
 ## How to capture it
 
 1. Start from what the user wrote: $ARGUMENTS
-2. Ask only for what is missing, a few questions at a time: the problem, what better looks like, which repositories are affected (with their local paths), constraints, and how we will know it works.
-3. Read enough of each affected repository to name its test, lint and typecheck commands.
+2. Before asking anything, look first. Use the Explore agent on each affected repository to find the code involved, similar existing patterns, the tests that cover it, and the test, lint and typecheck commands. Your questions should come from what you found, not from guesses.
+3. Interview the user until you could write the spec: the problem, what better looks like, constraints, what is out of scope, and how we will know it works. Ask a few questions at a time, and offer choices where the code suggests them.
 4. Decide whether the change is small: one step, in one repository, in code that tests already cover.
 
 ## Template
@@ -31,6 +31,8 @@ Status: draft
 ## Constraints
 ## Acceptance criteria
 - <a checkable statement, such as "bun test passes and `cl version` prints the version">
+## Context found
+- <files, patterns and tests found while exploring, with paths>
 ## Size
 small | full, with one line on why
 ## Open questions
