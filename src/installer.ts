@@ -9,9 +9,15 @@ import { managedSettingsDir, readManagedSettings, managedConflicts } from "./man
 import { attributionOffValue } from "./version";
 import { PERSONAL_RULES } from "./personal-rules";
 import { EXPLORE_AGENT } from "./explore-agent";
+import { DEFAULT_ROUTING, ROUTING_FILE } from "./routing";
+import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
+
+// Benchmark Dec 8: on exploration, the closest measured task to talking a change through,
+// Opus at low effort solved 6 of 6 at $0.12 per task against Sonnet's 6 of 7 at $0.20.
+export const MAIN_SESSION_DEFAULTS = { model: "opus", effortLevel: "low" } as const;
 
 export type CommandResult = { status: number; stdout: string; stderr: string };
 export type RunClaude = (args: string[]) => CommandResult;
@@ -108,6 +114,13 @@ export function install(options: Options): void {
     attribution: attributionOffValue(version),
     "env.HARNESS_WORK": where.workDir,
   };
+  const currentSettings = readSettings(where.settings);
+  for (const [key, value] of Object.entries(MAIN_SESSION_DEFAULTS)) {
+    const ownedByHarness = !!priorState && key in priorState.previousSettings;
+    const existing = getKey(currentSettings, key);
+    if (ownedByHarness || !existing.present) harnessSettings[key] = value;
+    else options.log(`  ! Your ${key} is already ${JSON.stringify(existing.value)}, so it stays. The harness suggests ${JSON.stringify(value)} (/model opus, /effort low).`);
+  }
 
   options.log(options.dryRun ? "Dry run: nothing will be changed." : "Installing claude-harness.");
   options.log(`- Plugin: add marketplace ${where.marketplace} and install ${PLUGIN_ID}`);
@@ -174,10 +187,12 @@ function createWorkDir(workDir: string): void {
   mkdirSync(join(workDir, "changes"), { recursive: true });
   const readme = join(workDir, "README.md");
   if (!existsSync(readme)) {
-    writeFileSync(readme, "# Harness work\n\nOne folder per change under changes/, holding intent.md, plan.md and run records.\nrepos.md lists each repository's path and check commands.\n");
+    writeFileSync(readme, "# Harness work\n\nOne folder per change under changes/, holding intent.md, spec.md, plan.md and run records.\nrouting.json sets which model runs each task type, and the spending caps. runner-settings.json sets what runner sessions may do.\n");
   }
-  const repos = join(workDir, "repos.md");
-  if (!existsSync(repos)) writeFileSync(repos, "# Repositories\n\n<!-- - name: path · checks: command · notes -->\n");
+  const routing = join(workDir, ROUTING_FILE);
+  if (!existsSync(routing)) writeFileSync(routing, JSON.stringify(DEFAULT_ROUTING, null, 2) + "\n");
+  const runner = join(workDir, RUNNER_SETTINGS_FILE);
+  if (!existsSync(runner)) writeFileSync(runner, JSON.stringify(runnerSettings(workDir), null, 2) + "\n");
   const keep = join(workDir, "changes", ".gitkeep");
   if (!existsSync(keep)) writeFileSync(keep, "");
   if (!existsSync(join(workDir, ".git"))) spawnSync("git", ["init", "-q", workDir]);

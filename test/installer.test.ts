@@ -125,7 +125,43 @@ describe("install", () => {
     const work = join(fixture.home, "harness-work");
     expect(existsSync(join(work, ".git"))).toBe(true);
     expect(existsSync(join(work, "changes"))).toBe(true);
-    expect(existsSync(join(work, "repos.md"))).toBe(true);
+    expect(existsSync(join(work, "repos.md"))).toBe(false);
+  });
+
+  test("starts sessions on Opus at low effort when you haven't chosen a model", () => {
+    install(fixture.options());
+    const settings = readJson(settingsPath(fixture.home));
+    expect(settings.model).toBe("opus");
+    expect(settings.effortLevel).toBe("low");
+    uninstall(fixture.options());
+    const after = readJson(settingsPath(fixture.home));
+    expect(after.model).toBeUndefined();
+    expect(after.effortLevel).toBeUndefined();
+  });
+
+  test("keeps a model or effort you or your employer already set, and says so", () => {
+    writeFileSync(settingsPath(fixture.home), JSON.stringify({ model: "sonnet", effortLevel: "high" }));
+    const lines: string[] = [];
+    install(fixture.options({ log: (line) => lines.push(line) }));
+    const settings = readJson(settingsPath(fixture.home));
+    expect(settings.model).toBe("sonnet");
+    expect(settings.effortLevel).toBe("high");
+    expect(lines.join("\n")).toContain("model is already");
+    install(fixture.options());
+    expect(readJson(settingsPath(fixture.home)).model).toBe("sonnet");
+  });
+
+  test("writes the runner's routing table and permissions file once, keeping your edits", () => {
+    install(fixture.options());
+    const work = join(fixture.home, "harness-work");
+    const routing = readJson(join(work, "routing.json"));
+    expect(routing.ladders.debug).toEqual(["haiku", "opus"]);
+    const runner = readJson(join(work, "runner-settings.json"));
+    expect(runner.sandbox.enabled).toBe(true);
+    expect(runner.permissions.allow).toContain(`Edit(/${work}/**)`);
+    writeFileSync(join(work, "routing.json"), JSON.stringify({ changeBudgetUsd: 20 }));
+    install(fixture.options());
+    expect(readJson(join(work, "routing.json"))).toEqual({ changeBudgetUsd: 20 });
   });
 
   test("dry run changes nothing and runs no plugin commands", () => {

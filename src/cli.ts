@@ -1,18 +1,55 @@
 #!/usr/bin/env bun
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { install, uninstall, defaultRunClaude, type Options } from "./installer";
+import { parsePlan } from "./plan";
+import { loadRouting } from "./routing";
+import { runChange, defaultClaude, defaultRunChecks } from "./runner";
 
 const USAGE = `Usage: harness <install|uninstall> [--dry-run] [--work-dir <path>]
+       harness run <change folder> [--dry-run]
 
   install     Install the harness plugin, settings and personal rules
   uninstall   Remove everything install added, restoring earlier values
   --dry-run   Show what would change without changing anything
-  --work-dir  Where to keep harness working files (default: ~/harness-work)`;
+  --work-dir  Where to keep harness working files (default: ~/harness-work)
+  run         Run a planned change step by step, routing each step to a model`;
+
+function run(changeName: string | undefined, dryRun: boolean): number {
+  const workDir = process.env.HARNESS_WORK || join(process.env.HARNESS_HOME ?? homedir(), "harness-work");
+  if (!changeName) {
+    console.error("harness run needs a change folder name, for example 2026-12-08-verbose-flag");
+    return 1;
+  }
+  const changeDir = existsSync(changeName) ? resolve(changeName) : join(workDir, "changes", changeName);
+  const routing = loadRouting(workDir);
+  if (dryRun) {
+    const plan = parsePlan(readFileSync(join(changeDir, "plan.md"), "utf8"));
+    for (const step of plan.steps) {
+      const ladder = routing.ladders[step.taskType].map((model) => `${model} ($${routing.stepBudgetUsd[model]})`).join(" -> ");
+      console.log(`step ${step.number} · ${step.repository} · ${step.taskType}: ${ladder}`);
+    }
+    console.log(`Change budget: $${routing.changeBudgetUsd}. Reviewer: ${routing.reviewerModel}.`);
+    if (plan.openQuestions.length > 0) console.log("Not ready: plan.md has open questions.");
+    return 0;
+  }
+  const result = runChange({
+    changeDir, workDir, routing,
+    claude: defaultClaude,
+    runChecks: defaultRunChecks,
+    now: () => new Date(),
+    log: (line) => console.log(line),
+  });
+  console.log(`${result.status}: ${result.message} (spent $${result.totalCostUsd.toFixed(2)})`);
+  return result.status === "done" ? 0 : 1;
+}
 
 function main(argv: string[]): number {
   const [command, ...rest] = argv;
   const dryRun = rest.includes("--dry-run");
+  if (command === "run") return run(rest.find((arg) => !arg.startsWith("--")), dryRun);
   const workDirIndex = rest.indexOf("--work-dir");
   const workDir = workDirIndex >= 0 ? rest[workDirIndex + 1] : undefined;
   if (workDirIndex >= 0 && !workDir) {
