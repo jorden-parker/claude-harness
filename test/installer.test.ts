@@ -107,6 +107,13 @@ describe("install", () => {
     expect(readJson(settingsPath(fixture.home)).attribution).toEqual({ commit: "mine" });
   });
 
+  test("refuses a work folder inside a git repository", () => {
+    const repo = join(fixture.home, "src", "some-repo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    expect(() => install(fixture.options({ workDir: join(repo, "harness-work") }))).toThrow("inside the git repository");
+    expect(existsSync(settingsPath(fixture.home))).toBe(false);
+  });
+
   test("creates the work folder as a git repository", () => {
     install(fixture.options());
     const work = join(fixture.home, "harness-work");

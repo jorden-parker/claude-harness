@@ -83,8 +83,22 @@ function reportManaged(options: Options): void {
   for (const warning of managedConflicts(managed.settings)) options.log(`  ! ${warning}`);
 }
 
+export function enclosingRepository(folder: string): string | undefined {
+  let current = dirname(folder);
+  while (true) {
+    if (existsSync(join(current, ".git"))) return current;
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
 export function install(options: Options): void {
   const where = paths(options);
+  const repository = enclosingRepository(where.workDir);
+  if (repository) {
+    throw new Error(`The work folder ${where.workDir} is inside the git repository ${repository}. Choose a folder outside any repository with --work-dir.`);
+  }
   const priorState = readState(where.state);
   reportManaged(options);
 
