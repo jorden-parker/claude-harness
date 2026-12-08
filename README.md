@@ -54,7 +54,7 @@ Every call is logged to `run-log.jsonl` in the change folder. Steps are committe
 
 Two files in the work folder control it. The installer writes them once and never overwrites your edits:
 
-- `routing.json`: the model ladder for each task type (explore, tests, edit, debug), per-step caps (Haiku $0.50, Sonnet $2, Opus $4), the $10 change cap, and the reviewer model. The defaults come from interim benchmark results: Haiku first everywhere, with debugging going straight from Haiku to Opus.
+- `routing.json`: the model ladder for each task type (explore, tests, edit, debug), per-step caps (Haiku $0.50, Sonnet $2, Opus $4), the $10 change cap, and the reviewer model. The defaults come from interim benchmark results: Haiku first everywhere, escalating straight to Opus; Sonnet was never the cheapest fix.
 - `runner-settings.json`: what runner sessions may do. Bash runs only inside the sandbox; edits are allowed in the repository and the work folder; `.env` files, `~/.ssh`, `~/.aws`, `git push` and web access are denied. Your own and your employer's settings still apply on top, and managed settings always win.
 
 ## Uninstall

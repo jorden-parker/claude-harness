@@ -13,13 +13,14 @@ export type Routing = {
 
 export const ROUTING_FILE = "routing.json";
 
-// Interim Stage 2 benchmark results, Dec 8: Haiku is the cheapest correct model in every category;
-// debugging escalates straight to Opus. The final repeat results retune routing.json, not this file.
+// Interim Stage 2 benchmark results, Dec 8: Haiku is the cheapest correct model in every category,
+// and Sonnet was never the cheapest fix after a Haiku failure, so every ladder goes Haiku -> Opus.
+// The final repeat results retune routing.json, not this file.
 export const DEFAULT_ROUTING: Routing = {
   ladders: {
-    explore: ["haiku", "sonnet", "opus"],
-    tests: ["haiku", "sonnet", "opus"],
-    edit: ["haiku", "sonnet", "opus"],
+    explore: ["haiku", "opus"],
+    tests: ["haiku", "opus"],
+    edit: ["haiku", "opus"],
     debug: ["haiku", "opus"],
   },
   stepBudgetUsd: { haiku: 0.5, sonnet: 2, opus: 4 },

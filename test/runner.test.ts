@@ -104,17 +104,16 @@ describe("parsePlan", () => {
 });
 
 describe("routing", () => {
-  test("starts every task type on Haiku and sends debugging straight to Opus", () => {
-    for (const ladder of Object.values(DEFAULT_ROUTING.ladders)) expect(ladder[0]).toBe("haiku");
-    expect(DEFAULT_ROUTING.ladders.debug).toEqual(["haiku", "opus"]);
+  test("starts every task type on Haiku and escalates straight to Opus", () => {
+    for (const ladder of Object.values(DEFAULT_ROUTING.ladders)) expect(ladder).toEqual(["haiku", "opus"]);
     expect(DEFAULT_ROUTING.stepBudgetUsd).toEqual({ haiku: 0.5, sonnet: 2, opus: 4 });
     expect(DEFAULT_ROUTING.changeBudgetUsd).toBe(10);
   });
 
   test("reads routing.json from the work folder so results can retune it", () => {
     const dir = mkdtempSync(join(tmpdir(), "routing-"));
-    writeFileSync(join(dir, "routing.json"), JSON.stringify({ ...DEFAULT_ROUTING, ladders: { ...DEFAULT_ROUTING.ladders, edit: ["sonnet", "opus"] } }));
-    expect(loadRouting(dir).ladders.edit).toEqual(["sonnet", "opus"]);
+    writeFileSync(join(dir, "routing.json"), JSON.stringify({ ...DEFAULT_ROUTING, ladders: { ...DEFAULT_ROUTING.ladders, edit: ["haiku", "sonnet", "opus"] } }));
+    expect(loadRouting(dir).ladders.edit).toEqual(["haiku", "sonnet", "opus"]);
     expect(loadRouting(mkdtempSync(join(tmpdir(), "empty-")))).toEqual(DEFAULT_ROUTING);
   });
 });
@@ -170,7 +169,7 @@ describe("runChange", () => {
     const result = runChange(fixture.options({ checksPassAfter: (calls) => executorCalls(calls).length >= 2 }));
     expect(result.status).toBe("done");
     const executors = executorCalls(fixture.calls);
-    expect(executors.slice(0, 2).map(modelOf)).toEqual(["haiku", "sonnet"]);
+    expect(executors.slice(0, 2).map(modelOf)).toEqual(["haiku", "opus"]);
     const handoff = join(fixture.changeDir, "handoffs", "step-1-haiku.md");
     expect(readFileSync(handoff, "utf8")).toContain("expected 2, got 3");
     expect(executors[1].args[1]).toContain(handoff);
@@ -189,13 +188,13 @@ describe("runChange", () => {
   test("escalates when the review still fails after the resume", () => {
     let reviews = 0;
     runChange(fixture.options({ verdict: () => (++reviews <= 2 ? "fail" : "pass") }));
-    expect(executorCalls(fixture.calls).slice(0, 3).map(modelOf)).toEqual(["haiku", "haiku", "sonnet"]);
+    expect(executorCalls(fixture.calls).slice(0, 3).map(modelOf)).toEqual(["haiku", "haiku", "opus"]);
   });
 
   test("stops for you when Opus fails, and records the step as a benchmark candidate", () => {
     const result = runChange(fixture.options({ checksPassAfter: () => false }));
     expect(result.status).toBe("needs-you");
-    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["haiku", "sonnet", "opus"]);
+    expect(executorCalls(fixture.calls).map(modelOf)).toEqual(["haiku", "opus"]);
     expect(readFileSync(join(fixture.workDir, "benchmark-candidates.md"), "utf8")).toContain("2026-12-08-verbose-flag step 1");
   });
 
@@ -206,10 +205,10 @@ describe("runChange", () => {
   });
 
   test("stops when the change budget is spent", () => {
-    const result = runChange(fixture.options({ cost: 5, checksPassAfter: () => false }));
+    const result = runChange(fixture.options({ cost: 10, checksPassAfter: () => false }));
     expect(result.status).toBe("over-budget");
     const caps = executorCalls(fixture.calls).map((call) => Number(call.args[call.args.indexOf("--max-budget-usd") + 1]));
-    expect(caps).toEqual([0.5, 2]);
+    expect(caps).toEqual([0.5]);
   });
 
   test("writes a run log line for every call", () => {
