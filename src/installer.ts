@@ -158,6 +158,7 @@ export function install(options: Options): void {
     const installed = options.runClaude(["plugin", "install", PLUGIN_ID]);
     if (installed.status !== 0) throw new Error(`Installing the plugin failed: ${installed.stderr || installed.stdout}`);
     installedPlugin = true;
+    if (options.runClaude(["plugin", "uninstall", LEGACY_PLUGIN_ID]).status === 0) options.log(`Removed the old plugin ${LEGACY_PLUGIN_ID}.`);
   }
 
   mkdirSync(where.claudeDir, { recursive: true });

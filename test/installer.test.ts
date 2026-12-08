@@ -2,7 +2,7 @@ import { describe, expect, test, beforeEach } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { install, uninstall, PLUGIN_ID, type Options, type CommandResult } from "../src/installer";
+import { install, uninstall, PLUGIN_ID, LEGACY_PLUGIN_ID, type Options, type CommandResult } from "../src/installer";
 import { BLOCK_START } from "../src/claude-md";
 
 const employerSettings = {
@@ -86,6 +86,11 @@ describe("install", () => {
     install(fixture.options());
     expect(fixture.calls).toContainEqual(["plugin", "marketplace", "add", resolve(import.meta.dir, "..", "marketplace")]);
     expect(fixture.calls).toContainEqual(["plugin", "install", PLUGIN_ID]);
+  });
+
+  test("removes the plugin an earlier version installed as cost-harness", () => {
+    install(fixture.options());
+    expect(fixture.calls).toContainEqual(["plugin", "uninstall", LEGACY_PLUGIN_ID]);
   });
 
   test("appends the personal rules block after existing CLAUDE.md text", () => {
