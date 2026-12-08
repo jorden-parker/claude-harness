@@ -128,6 +128,29 @@ describe("install", () => {
     expect(existsSync(join(work, "repos.md"))).toBe(false);
   });
 
+  test("starts sessions on Opus at low effort when you haven't chosen a model", () => {
+    install(fixture.options());
+    const settings = readJson(settingsPath(fixture.home));
+    expect(settings.model).toBe("opus");
+    expect(settings.effortLevel).toBe("low");
+    uninstall(fixture.options());
+    const after = readJson(settingsPath(fixture.home));
+    expect(after.model).toBeUndefined();
+    expect(after.effortLevel).toBeUndefined();
+  });
+
+  test("keeps a model or effort you or your employer already set, and says so", () => {
+    writeFileSync(settingsPath(fixture.home), JSON.stringify({ model: "sonnet", effortLevel: "high" }));
+    const lines: string[] = [];
+    install(fixture.options({ log: (line) => lines.push(line) }));
+    const settings = readJson(settingsPath(fixture.home));
+    expect(settings.model).toBe("sonnet");
+    expect(settings.effortLevel).toBe("high");
+    expect(lines.join("\n")).toContain("model is already");
+    install(fixture.options());
+    expect(readJson(settingsPath(fixture.home)).model).toBe("sonnet");
+  });
+
   test("writes the runner's routing table and permissions file once, keeping your edits", () => {
     install(fixture.options());
     const work = join(fixture.home, "harness-work");

@@ -15,6 +15,10 @@ import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
 
+// Benchmark Dec 8: on exploration, the closest measured task to talking a change through,
+// Opus at low effort solved 6 of 6 at $0.12 per task against Sonnet's 6 of 7 at $0.20.
+export const MAIN_SESSION_DEFAULTS = { model: "opus", effortLevel: "low" } as const;
+
 export type CommandResult = { status: number; stdout: string; stderr: string };
 export type RunClaude = (args: string[]) => CommandResult;
 
@@ -110,6 +114,13 @@ export function install(options: Options): void {
     attribution: attributionOffValue(version),
     "env.HARNESS_WORK": where.workDir,
   };
+  const currentSettings = readSettings(where.settings);
+  for (const [key, value] of Object.entries(MAIN_SESSION_DEFAULTS)) {
+    const ownedByHarness = !!priorState && key in priorState.previousSettings;
+    const existing = getKey(currentSettings, key);
+    if (ownedByHarness || !existing.present) harnessSettings[key] = value;
+    else options.log(`  ! Your ${key} is already ${JSON.stringify(existing.value)}, so it stays. The harness suggests ${JSON.stringify(value)} (/model opus, /effort low).`);
+  }
 
   options.log(options.dryRun ? "Dry run: nothing will be changed." : "Installing claude-harness.");
   options.log(`- Plugin: add marketplace ${where.marketplace} and install ${PLUGIN_ID}`);

@@ -147,6 +147,7 @@ describe("runChange", () => {
     expect(first.args[first.args.indexOf("--permission-mode") + 1]).toBe("dontAsk");
     expect(first.args[first.args.indexOf("--output-format") + 1]).toBe("json");
     expect(first.args).toContain("--settings");
+    expect(first.args[first.args.indexOf("--effort") + 1]).toBe("medium");
   });
 
   test("tells the executor the step, the files to read and where to save the failing test run", () => {

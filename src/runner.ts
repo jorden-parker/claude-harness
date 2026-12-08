@@ -159,7 +159,7 @@ export function runChange(options: RunOptions): RunResult {
         const remaining = routing.changeBudgetUsd - totalCostUsd;
         if (remaining <= 0) return undefined;
         const cap = Math.min(routing.stepBudgetUsd[callModel], remaining);
-        const args = ["-p", prompt, "--model", callModel, "--output-format", "json", "--max-budget-usd", String(cap), "--permission-mode", "dontAsk", "--settings", settingsPath, ...extra];
+        const args = ["-p", prompt, "--model", callModel, "--effort", routing.stepEffort[callModel], "--output-format", "json", "--max-budget-usd", String(cap), "--permission-mode", "dontAsk", "--settings", settingsPath, ...extra];
         const session = parseSession(options.claude({ args, cwd: repoPath }));
         totalCostUsd += session.costUsd;
         return session;
