@@ -63,8 +63,8 @@ Two files in the work folder control it. The installer writes them once and neve
 ## Uninstall
 
 ```sh
-bun src/cli.ts uninstall --dry-run
-bun src/cli.ts uninstall
+harness uninstall --dry-run
+harness uninstall
 ```
 
 Removes the plugin, the CLAUDE.md block and the Explore override it added, and puts the two settings back to what they were before install. The work folder stays, because it holds your change history.
