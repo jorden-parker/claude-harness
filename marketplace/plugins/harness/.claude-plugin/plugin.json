@@ -1,5 +1,5 @@
 {
-  "name": "cost-harness",
-  "version": "0.4.2",
+  "name": "harness",
+  "version": "0.5.0",
   "description": "Intent and plan skills, planner and verifier agents, and the bug-fix test lock"
 }

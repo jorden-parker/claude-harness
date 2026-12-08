@@ -42,4 +42,4 @@ small | full, with one line on why
 
 ## Finish
 
-Show the file and ask: "Does this capture it?" Edit the same file in place for corrections; git keeps the history. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. Then say the next step: `/cost-harness:spec <folder name>` for a full change, or implement it directly, tests first, for a small one.
+Show the file and ask: "Does this capture it?" Edit the same file in place for corrections; git keeps the history. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. Then say the next step: `/harness:spec <folder name>` for a full change, or implement it directly, tests first, for a small one.

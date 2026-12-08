@@ -4,7 +4,7 @@
   "owner": { "name": "claude-harness" },
   "plugins": [
     {
-      "name": "cost-harness",
+      "name": "harness",
       "source": "./plugins/harness",
       "description": "Intent and plan skills, planner and verifier agents, and the bug-fix test lock"
     }

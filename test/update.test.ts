@@ -43,6 +43,7 @@ test("update moves an old branch clone to main, pulls, and refreshes the plugin"
   expect(git(clone, "log", "-1", "--format=%s")).toBe("feat: new skill");
   expect(calls).toContainEqual(["plugin", "marketplace", "update", MARKETPLACE_NAME]);
   expect(calls).toContainEqual(["plugin", "uninstall", LEGACY_PLUGIN_ID]);
-  expect(PLUGIN_ID).toBe("cost-harness@claude-harness");
+  expect(PLUGIN_ID).toBe("harness@claude-harness");
+  expect(LEGACY_PLUGIN_ID).toBe("cost-harness@claude-harness");
   expect(lines.join("\n")).toContain("/reload-plugins");
 });

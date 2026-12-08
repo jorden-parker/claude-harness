@@ -155,11 +155,25 @@ describe("install", () => {
     install(fixture.options());
     const agentsDir = join(fixture.home, ".claude", "agents");
     for (const role of ["planner", "executor", "verifier"]) {
-      const text = readFileSync(join(agentsDir, `cost-harness-${role}.md`), "utf8");
-      expect(text).toContain(`name: cost-harness-${role}`);
+      const text = readFileSync(join(agentsDir, `harness-${role}.md`), "utf8");
+      expect(text).toContain(`name: harness-${role}`);
     }
     uninstall(fixture.options());
-    for (const role of ["planner", "executor", "verifier"]) expect(existsSync(join(agentsDir, `cost-harness-${role}.md`))).toBe(false);
+    for (const role of ["planner", "executor", "verifier"]) expect(existsSync(join(agentsDir, `harness-${role}.md`))).toBe(false);
+  });
+
+  test("replaces agent files an earlier version installed under the old names", () => {
+    const agentsDir = join(fixture.home, ".claude", "agents");
+    install(fixture.options());
+    const statePath = join(fixture.home, ".claude-harness", "install-state.json");
+    const state = JSON.parse(readFileSync(statePath, "utf8"));
+    const oldFile = join(agentsDir, "cost-harness-planner.md");
+    writeFileSync(oldFile, "old");
+    state.createdAgents.push(oldFile);
+    writeFileSync(statePath, JSON.stringify(state));
+    install(fixture.options());
+    expect(existsSync(oldFile)).toBe(false);
+    expect(existsSync(join(agentsDir, "harness-planner.md"))).toBe(true);
   });
 
   test("writes the runner's routing table and permissions file once, keeping your edits", () => {

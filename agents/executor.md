@@ -1,5 +1,5 @@
 ---
-name: cost-harness-executor
+name: harness-executor
 description: Use proactively to carry out one step of an accepted harness plan.md, one step per call, with the model routing.json picks for that step. Give it the brief from `harness prompt <change> <step>`. Writes tests first, makes the checks pass and commits; never pushes.
 model: haiku
 effort: medium

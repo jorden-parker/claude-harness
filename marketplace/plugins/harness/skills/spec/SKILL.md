@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Turn an accepted intent.md into spec.md, the requirements and design for a harness change. Use after /cost-harness:intent and before /cost-harness:plan.
+description: Turn an accepted intent.md into spec.md, the requirements and design for a harness change. Use after /harness:intent and before /harness:plan.
 disable-model-invocation: true
 argument-hint: "[change folder name]"
 ---
@@ -44,4 +44,4 @@ Status: draft
 
 ## Finish
 
-Show the file and ask: "Is this what should be built?" Edit the same file in place for corrections. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. If the build changes what the spec says later, update spec.md rather than letting the two drift. Then say the next step: `/cost-harness:plan <folder name>`.
+Show the file and ask: "Is this what should be built?" Edit the same file in place for corrections. When the user confirms, set `Status: accepted` and commit it in the work folder following the user's commit conventions. If the build changes what the spec says later, update spec.md rather than letting the two drift. Then say the next step: `/harness:plan <folder name>`.

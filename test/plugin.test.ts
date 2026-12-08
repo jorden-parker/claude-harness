@@ -8,9 +8,9 @@ const readAgent = (path: string) => readFileSync(resolve(import.meta.dir, "..", 
 
 describe("change flow files", () => {
   test("has intent, spec and plan skills in that order of hand-off", () => {
-    expect(read("skills/intent/SKILL.md")).toContain("/cost-harness:spec");
+    expect(read("skills/intent/SKILL.md")).toContain("/harness:spec");
     expect(read("skills/spec/SKILL.md")).toContain("name: spec");
-    expect(read("skills/spec/SKILL.md")).toContain("/cost-harness:plan");
+    expect(read("skills/spec/SKILL.md")).toContain("/harness:plan");
   });
 
   test("spec template covers the sections the reviewer checks", () => {
@@ -38,8 +38,8 @@ describe("change flow files", () => {
 describe("supervised run", () => {
   test("has a run skill that drives executor and verifier subagents with the routed model", () => {
     const skill = read("skills/run/SKILL.md");
-    expect(skill).toContain("cost-harness-executor");
-    expect(skill).toContain("cost-harness-verifier");
+    expect(skill).toContain("harness-executor");
+    expect(skill).toContain("harness-verifier");
     expect(skill).toContain("`model` parameter");
     expect(skill).toContain("SendMessage");
   });
@@ -60,7 +60,7 @@ test("plugin and package versions match, since Claude Code caches the plugin by 
 test("plan skill starts the planner as a visible foreground subagent instead of a hidden fork", () => {
   const skill = read("skills/plan/SKILL.md");
   expect(skill).not.toContain("context: fork");
-  expect(skill).toContain("Delegate to the `cost-harness-planner` subagent in the foreground");
+  expect(skill).toContain("Delegate to the `harness-planner` subagent in the foreground");
 });
 
 test("planner never plans a step that ends with failing checks", () => {
