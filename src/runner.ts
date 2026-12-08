@@ -38,7 +38,7 @@ export function defaultRunChecks(checksFile: string, repoPath: string): ChecksRe
   return { passed: result.status === 0, output };
 }
 
-function tail(text: string, lines = CHECKS_OUTPUT_LINES): string {
+export function tail(text: string, lines = CHECKS_OUTPUT_LINES): string {
   return text.trimEnd().split("\n").slice(-lines).join("\n");
 }
 
@@ -64,7 +64,7 @@ function parseSession(output: ClaudeOutput): SessionResult {
   }
 }
 
-function executorPrompt(step: PlanStep, changeDir: string, handoff?: string): string {
+export function executorPrompt(step: PlanStep, changeDir: string, handoff?: string): string {
   const lines = [
     `You are carrying out step ${step.number} of a planned change. Work only on this step.`,
     "",

@@ -42,6 +42,11 @@ changes/<date>-<slug>/repos/<repository>/locked-tests   bug fixes only: reproduc
 
 ## Running a change
 
+Two ways to run an accepted plan:
+
+- **Supervised: `/harness:run <change>`** in Claude Code. Your session starts an `executor` subagent per step on the model from `routing.json`, runs the checks, has the `verifier` review, resumes the executor once with review findings, and escalates with a handoff, all in front of you so you can interrupt and steer. Subagents use your session's permissions, and there is no hard dollar cap per step (each executor stops after 80 turns).
+- **Unattended: `harness run <change>`** in a terminal, described below, with sandboxed sessions and hard spending caps.
+
 ```
 /harness:intent  ->  /harness:spec  ->  /harness:plan  ->  harness run <change folder>
 ```

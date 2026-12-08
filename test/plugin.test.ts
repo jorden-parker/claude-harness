@@ -33,3 +33,19 @@ describe("change flow files", () => {
     expect(verifier).toContain("run the app");
   });
 });
+
+describe("supervised run", () => {
+  test("has a run skill that drives executor and verifier subagents with the routed model", () => {
+    const skill = read("skills/run/SKILL.md");
+    expect(skill).toContain("harness:executor");
+    expect(skill).toContain("harness:verifier");
+    expect(skill).toContain("`model` parameter");
+    expect(skill).toContain("SendMessage");
+  });
+
+  test("runs the checks hook when an executor subagent stops", () => {
+    const hooks = JSON.parse(read("hooks/hooks.json"));
+    expect(hooks.hooks.SubagentStop[0].matcher).toContain("executor");
+    expect(read("agents/executor.md")).toContain("maxTurns: 80");
+  });
+});
