@@ -20,7 +20,7 @@ const USAGE = `Usage: harness <install|uninstall> [--dry-run] [--work-dir <path>
   --dry-run   Show what would change without changing anything
   --work-dir  Where to keep harness working files (default: ~/harness-work)
   run         Run a planned change step by step, routing each step to a model
-  prompt      Print the brief for one step's executor subagent (used by /harness:run)
+  prompt      Print the brief for one step's executor subagent (used by /cost-harness:run)
   checks      Run the checks for one step's repository; exits non-zero on failure`;
 
 function workFolder(): string {

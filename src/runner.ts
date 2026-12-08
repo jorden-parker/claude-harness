@@ -115,8 +115,8 @@ export function runChange(options: RunOptions): RunResult {
 
   const specPath = join(changeDir, "spec.md");
   const planPath = join(changeDir, "plan.md");
-  if (!existsSync(specPath) || statusLine(readFileSync(specPath, "utf8")) !== "accepted") return refuse("spec.md is missing or not accepted. Run /harness:spec first.");
-  if (!existsSync(planPath)) return refuse("plan.md is missing. Run /harness:plan first.");
+  if (!existsSync(specPath) || statusLine(readFileSync(specPath, "utf8")) !== "accepted") return refuse("spec.md is missing or not accepted. Run /cost-harness:spec first.");
+  if (!existsSync(planPath)) return refuse("plan.md is missing. Run /cost-harness:plan first.");
   if (existsSync(join(changeDir, "DONE"))) return refuse("this change is marked DONE.");
   const plan = parsePlan(readFileSync(planPath, "utf8"));
   if (plan.openQuestions.length > 0) return refuse(`plan.md has open questions: ${plan.openQuestions.join("; ")}`);
@@ -172,7 +172,7 @@ export function runChange(options: RunOptions): RunResult {
       };
 
       const review = (): { passed: boolean; text: string } | undefined => {
-        const session = callClaude(reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "harness:verifier"]);
+        const session = callClaude(reviewPrompt(step, changeDir, repoPath, startCommit), routing.reviewerModel, ["--agent", "cost-harness:verifier"]);
         if (!session) return undefined;
         const passed = /VERDICT:\s*pass/i.test(session.text);
         logEntry({ step: step.number, phase: "review", model: routing.reviewerModel, costUsd: session.costUsd, passed });

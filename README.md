@@ -20,7 +20,7 @@ To remove everything the installer added and restore your earlier settings: `har
 
 Keep the clone where it is: Claude Code loads the plugin from this folder.
 
-To update: `harness update`. It switches the clone to `main`, pulls, refreshes the plugin (`claude plugin marketplace update claude-harness` and `claude plugin update harness@claude-harness`), and reapplies the install. Then start a new session, or run `/reload-plugins` in an open one.
+To update: `harness update`. It switches the clone to `main`, pulls, refreshes the plugin (`claude plugin marketplace update claude-harness` and `claude plugin update cost-harness@claude-harness`), and reapplies the install. Then start a new session, or run `/reload-plugins` in an open one.
 
 Install does six things:
 
@@ -40,17 +40,17 @@ changes/<date>-<slug>/repos/<repository>/checks         the check commands, run 
 changes/<date>-<slug>/repos/<repository>/locked-tests   bug fixes only: reproducing tests, relative paths
 ```
 
-`<repository>` is always the main repository's name, also when you work in a worktree, so `~/src/dev-tool/.bar/main` files under `dev-tool`. The hooks use the newest change for the repository that has no `DONE` file, and do nothing outside a planned change. Create an empty `DONE` file in a change folder once it's merged; `/harness:intent` asks about open ones.
+`<repository>` is always the main repository's name, also when you work in a worktree, so `~/src/dev-tool/.bar/main` files under `dev-tool`. The hooks use the newest change for the repository that has no `DONE` file, and do nothing outside a planned change. Create an empty `DONE` file in a change folder once it's merged; `/cost-harness:intent` asks about open ones.
 
 ## Running a change
 
 Two ways to run an accepted plan:
 
-- **Supervised: `/harness:run <change>`** in Claude Code. Your session starts an `executor` subagent per step on the model from `routing.json`, runs the checks, has the `verifier` review, resumes the executor once with review findings, and escalates with a handoff, all in front of you so you can interrupt and steer. Subagents use your session's permissions, and there is no hard dollar cap per step (each executor stops after 80 turns).
+- **Supervised: `/cost-harness:run <change>`** in Claude Code. Your session starts an `executor` subagent per step on the model from `routing.json`, runs the checks, has the `verifier` review, resumes the executor once with review findings, and escalates with a handoff, all in front of you so you can interrupt and steer. Subagents use your session's permissions, and there is no hard dollar cap per step (each executor stops after 80 turns).
 - **Unattended: `harness run <change>`** in a terminal, described below, with sandboxed sessions and hard spending caps.
 
 ```
-/harness:intent  ->  /harness:spec  ->  /harness:plan  ->  harness run <change folder>
+/cost-harness:intent  ->  /cost-harness:spec  ->  /cost-harness:plan  ->  harness run <change folder>
 ```
 
 `harness run <change> --dry-run` shows each step's model ladder and spending caps. For each step the runner:
@@ -80,9 +80,9 @@ Removes the plugin, the CLAUDE.md block and the Explore override it added, and p
 
 | Piece | What it does |
 | --- | --- |
-| `/harness:intent` | Talks a change through and writes `changes/<date-slug>/intent.md` in the work folder |
-| `/harness:spec` | Turns the accepted intent into `spec.md`: requirements, design, edge cases, acceptance criteria, applying each repository's guidance |
-| `/harness:plan` | Runs the planner agent on Opus to write `plan.md` from the accepted spec: steps per repository, tests to write first, check commands |
+| `/cost-harness:intent` | Talks a change through and writes `changes/<date-slug>/intent.md` in the work folder |
+| `/cost-harness:spec` | Turns the accepted intent into `spec.md`: requirements, design, edge cases, acceptance criteria, applying each repository's guidance |
+| `/cost-harness:plan` | Runs the planner agent on Opus to write `plan.md` from the accepted spec: steps per repository, tests to write first, check commands |
 | `planner` agent | Reads code, writes only plan.md |
 | `verifier` agent | Reviews a finished step in a fresh context against spec.md and plan.md, runs the app when the repository documents how, and includes a security pass. Blocks only on correctness and security findings with evidence; style goes to notes |
 | Test lock hook | During a bug fix, blocks edits to the reproducing tests the planner listed in the change folder |

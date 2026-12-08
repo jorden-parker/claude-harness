@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { update, MARKETPLACE_NAME, PLUGIN_ID, type CommandResult } from "../src/installer";
+import { update, MARKETPLACE_NAME, PLUGIN_ID, LEGACY_PLUGIN_ID, type CommandResult } from "../src/installer";
 
 function git(cwd: string, ...args: string[]) {
   const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
@@ -39,6 +39,8 @@ test("update moves an old branch clone to main, pulls, and refreshes the plugin"
   expect(git(clone, "branch", "--show-current")).toBe("main");
   expect(git(clone, "log", "-1", "--format=%s")).toBe("feat: new skill");
   expect(calls).toContainEqual(["plugin", "marketplace", "update", MARKETPLACE_NAME]);
-  expect(calls).toContainEqual(["plugin", "update", PLUGIN_ID]);
+  expect(calls).toContainEqual(["plugin", "uninstall", LEGACY_PLUGIN_ID]);
+  expect(calls).toContainEqual(["plugin", "install", PLUGIN_ID]);
+  expect(PLUGIN_ID).toBe("cost-harness@claude-harness");
   expect(lines.join("\n")).toContain("/reload-plugins");
 });

@@ -13,7 +13,9 @@ import { DEFAULT_ROUTING, ROUTING_FILE } from "./routing";
 import { RUNNER_SETTINGS_FILE, runnerSettings } from "./runner-settings";
 
 export const MARKETPLACE_NAME = "claude-harness";
-export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
+export const PLUGIN_ID = `cost-harness@${MARKETPLACE_NAME}`;
+// Versions up to 0.2.1 named the plugin `harness`, which clashes with other plugins of that name.
+export const LEGACY_PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
 
 // Benchmark Dec 8: on exploration, the closest measured task to talking a change through,
 // Opus at low effort solved 6 of 6 at $0.12 per task against Sonnet's 6 of 7 at $0.20.
@@ -180,7 +182,7 @@ export function install(options: Options): void {
     version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, createdExploreAgent, workDir: where.workDir,
   };
   writeFileSync(where.state, JSON.stringify(state, null, 2) + "\n");
-  options.log("Done. Start a new Claude Code session, then run /harness:intent.");
+  options.log("Done. Start a new Claude Code session, then run /cost-harness:intent.");
 }
 
 function createWorkDir(workDir: string): void {
@@ -218,6 +220,7 @@ export function uninstall(options: Options): void {
   if (options.dryRun) return;
 
   if (state.installedPlugin) {
+    options.runClaude(["plugin", "uninstall", LEGACY_PLUGIN_ID]);
     const removed = options.runClaude(["plugin", "uninstall", PLUGIN_ID]);
     if (removed.status !== 0) options.log(`  ! Plugin uninstall reported: ${removed.stderr || removed.stdout}`);
   }
@@ -260,10 +263,10 @@ export function update(options: Options): void {
   if (pull.status !== 0) throw new Error(`git pull failed: ${pull.stderr}`);
   options.log(`Clone is at ${gitIn(repoRoot, "log", "-1", "--format=%h %s").stdout}.`);
 
-  for (const args of [["plugin", "marketplace", "update", MARKETPLACE_NAME], ["plugin", "update", PLUGIN_ID]]) {
-    const result = options.runClaude(args);
-    if (result.status !== 0) options.log(`  ! claude ${args.join(" ")}: ${(result.stderr || result.stdout).trim()}`);
-  }
+  const marketplace = options.runClaude(["plugin", "marketplace", "update", MARKETPLACE_NAME]);
+  if (marketplace.status !== 0) options.log(`  ! claude plugin marketplace update: ${(marketplace.stderr || marketplace.stdout).trim()}`);
+  if (options.runClaude(["plugin", "uninstall", LEGACY_PLUGIN_ID]).status === 0) options.log(`Removed the old plugin name ${LEGACY_PLUGIN_ID}.`);
+  options.runClaude(["plugin", "update", PLUGIN_ID]);
 
   install(options);
   options.log("Updated. In a session that is already open, run /reload-plugins.");
