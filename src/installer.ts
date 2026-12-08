@@ -1,0 +1,196 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import {
+  readSettings, writeSettings, backupFile, getKey, setKey, restoreKey, type PreviousValue,
+} from "./settings";
+import { installBlock, removeBlock } from "./claude-md";
+import { managedSettingsDir, readManagedSettings, managedConflicts } from "./managed";
+import { attributionOffValue } from "./version";
+import { PERSONAL_RULES } from "./personal-rules";
+
+export const MARKETPLACE_NAME = "claude-harness";
+export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
+
+export type CommandResult = { status: number; stdout: string; stderr: string };
+export type RunClaude = (args: string[]) => CommandResult;
+
+export type Options = {
+  home: string;
+  repoRoot: string;
+  workDir?: string;
+  dryRun: boolean;
+  platform: NodeJS.Platform;
+  runClaude: RunClaude;
+  now: Date;
+  log: (line: string) => void;
+};
+
+type InstallState = {
+  version: 1;
+  previousSettings: Record<string, PreviousValue>;
+  pluginKeysAbsent: string[];
+  addedMarketplace: boolean;
+  installedPlugin: boolean;
+  createdClaudeMd: boolean;
+  workDir: string;
+};
+
+export function defaultRunClaude(args: string[]): CommandResult {
+  const result = spawnSync("claude", args, { encoding: "utf8" });
+  if (result.error) return { status: 127, stdout: "", stderr: String(result.error.message) };
+  return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+}
+
+function paths(options: Options) {
+  const claudeDir = join(options.home, ".claude");
+  return {
+    claudeDir,
+    settings: join(claudeDir, "settings.json"),
+    claudeMd: join(claudeDir, "CLAUDE.md"),
+    stateDir: join(options.home, ".claude-harness"),
+    state: join(options.home, ".claude-harness", "install-state.json"),
+    marketplace: join(options.repoRoot, "marketplace"),
+    workDir: options.workDir ?? join(options.home, "harness-work"),
+  };
+}
+
+function readState(statePath: string): InstallState | undefined {
+  if (!existsSync(statePath)) return undefined;
+  return JSON.parse(readFileSync(statePath, "utf8")) as InstallState;
+}
+
+function claudeVersion(runClaude: RunClaude): string | undefined {
+  const result = runClaude(["--version"]);
+  return result.status === 0 ? result.stdout.trim() : undefined;
+}
+
+function marketplaceDeclared(settingsPath: string): boolean {
+  const declared = readSettings(settingsPath).extraKnownMarketplaces;
+  return !!declared && typeof declared === "object" && MARKETPLACE_NAME in (declared as object);
+}
+
+function reportManaged(options: Options): void {
+  const managed = readManagedSettings(managedSettingsDir(options.platform));
+  if (managed.files.length === 0) {
+    options.log("No managed settings file found. Settings from your organization's admin console or an MDM profile can't be seen from here; run /status in Claude Code to check.");
+    return;
+  }
+  options.log(`Managed settings found: ${managed.files.join(", ")}. They always take precedence, and the installer never changes them.`);
+  for (const warning of managedConflicts(managed.settings)) options.log(`  ! ${warning}`);
+}
+
+export function install(options: Options): void {
+  const where = paths(options);
+  const priorState = readState(where.state);
+  reportManaged(options);
+
+  const version = claudeVersion(options.runClaude);
+  if (!version) options.log("  ! The claude command wasn't found, so the plugin step will be skipped.");
+  const harnessSettings: Record<string, unknown> = {
+    attribution: attributionOffValue(version),
+    "env.HARNESS_WORK": where.workDir,
+  };
+
+  options.log(options.dryRun ? "Dry run: nothing will be changed." : "Installing claude-harness.");
+  options.log(`- Plugin: add marketplace ${where.marketplace} and install ${PLUGIN_ID}`);
+  for (const [key, value] of Object.entries(harnessSettings)) {
+    options.log(`- ${where.settings}: set ${key} to ${JSON.stringify(value)}`);
+  }
+  options.log(`- ${where.claudeMd}: add or update the claude-harness block`);
+  options.log(`- ${where.workDir}: create the work folder as a git repository if missing`);
+  if (options.dryRun) return;
+
+  const pluginKeys = ["enabledPlugins", "extraKnownMarketplaces"];
+  const settingsBefore = readSettings(where.settings);
+  const pluginKeysAbsent = priorState?.pluginKeysAbsent ?? pluginKeys.filter((key) => !(key in settingsBefore));
+  let addedMarketplace = priorState?.addedMarketplace ?? false;
+  let installedPlugin = priorState?.installedPlugin ?? false;
+  if (version) {
+    const alreadyDeclared = marketplaceDeclared(where.settings);
+    const add = options.runClaude(["plugin", "marketplace", "add", where.marketplace]);
+    if (add.status !== 0) throw new Error(`Adding the marketplace failed: ${add.stderr || add.stdout}`);
+    addedMarketplace = addedMarketplace || !alreadyDeclared;
+    const installed = options.runClaude(["plugin", "install", PLUGIN_ID]);
+    if (installed.status !== 0) throw new Error(`Installing the plugin failed: ${installed.stderr || installed.stdout}`);
+    installedPlugin = true;
+  }
+
+  mkdirSync(where.claudeDir, { recursive: true });
+  const settings = readSettings(where.settings);
+  const backup = backupFile(where.settings, options.now);
+  if (backup) options.log(`Backed up settings to ${backup}`);
+  const previousSettings: Record<string, PreviousValue> = { ...(priorState?.previousSettings ?? {}) };
+  for (const [key, value] of Object.entries(harnessSettings)) {
+    if (!(key in previousSettings)) previousSettings[key] = getKey(settings, key);
+    setKey(settings, key, value);
+  }
+  writeSettings(where.settings, settings);
+
+  const createdClaudeMd = priorState?.createdClaudeMd ?? !existsSync(where.claudeMd);
+  installBlock(where.claudeMd, PERSONAL_RULES);
+
+  createWorkDir(where.workDir);
+
+  mkdirSync(where.stateDir, { recursive: true });
+  const state: InstallState = {
+    version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, workDir: where.workDir,
+  };
+  writeFileSync(where.state, JSON.stringify(state, null, 2) + "\n");
+  options.log("Done. Start a new Claude Code session, then run /harness:intent.");
+}
+
+function createWorkDir(workDir: string): void {
+  mkdirSync(join(workDir, "changes"), { recursive: true });
+  const readme = join(workDir, "README.md");
+  if (!existsSync(readme)) {
+    writeFileSync(readme, "# Harness work\n\nOne folder per change under changes/, holding intent.md, plan.md and run records.\nrepos.md lists each repository's path and check commands.\n");
+  }
+  const repos = join(workDir, "repos.md");
+  if (!existsSync(repos)) writeFileSync(repos, "# Repositories\n\n<!-- - name: path · checks: command · notes -->\n");
+  const keep = join(workDir, "changes", ".gitkeep");
+  if (!existsSync(keep)) writeFileSync(keep, "");
+  if (!existsSync(join(workDir, ".git"))) spawnSync("git", ["init", "-q", workDir]);
+}
+
+export function uninstall(options: Options): void {
+  const where = paths(options);
+  const state = readState(where.state);
+  if (!state) {
+    options.log("claude-harness isn't installed for this home folder (no install record found).");
+    return;
+  }
+  options.log(options.dryRun ? "Dry run: nothing will be changed." : "Uninstalling claude-harness.");
+  if (state.installedPlugin) options.log(`- Plugin: uninstall ${PLUGIN_ID}`);
+  if (state.addedMarketplace) options.log(`- Plugin: remove marketplace ${MARKETPLACE_NAME}`);
+  for (const [key, previous] of Object.entries(state.previousSettings)) {
+    const action = previous.present ? `restore ${JSON.stringify(previous.value)}` : "remove";
+    options.log(`- ${where.settings}: ${key}: ${action}`);
+  }
+  options.log(`- ${where.claudeMd}: remove the claude-harness block`);
+  options.log(`- ${state.workDir}: kept, because it holds your change history`);
+  if (options.dryRun) return;
+
+  if (state.installedPlugin) {
+    const removed = options.runClaude(["plugin", "uninstall", PLUGIN_ID]);
+    if (removed.status !== 0) options.log(`  ! Plugin uninstall reported: ${removed.stderr || removed.stdout}`);
+  }
+  if (state.addedMarketplace) {
+    const removed = options.runClaude(["plugin", "marketplace", "remove", MARKETPLACE_NAME]);
+    if (removed.status !== 0) options.log(`  ! Marketplace removal reported: ${removed.stderr || removed.stdout}`);
+  }
+
+  const settings = readSettings(where.settings);
+  const backup = backupFile(where.settings, options.now);
+  if (backup) options.log(`Backed up settings to ${backup}`);
+  for (const [key, previous] of Object.entries(state.previousSettings)) restoreKey(settings, key, previous);
+  for (const key of state.pluginKeysAbsent ?? []) {
+    const value = settings[key];
+    if (value && typeof value === "object" && Object.keys(value).length === 0) delete settings[key];
+  }
+  writeSettings(where.settings, settings);
+
+  removeBlock(where.claudeMd, state.createdClaudeMd);
+  unlinkSync(where.state);
+  options.log("Done.");
+}

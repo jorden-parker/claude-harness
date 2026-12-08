@@ -1,0 +1,54 @@
+# claude-harness
+
+A Claude Code harness for doing work on the cheapest model that can do it reliably, with checks that decide when to bring in a stronger one.
+
+This first version installs the parts that don't depend on benchmark results: the planning skills, the planner and verifier agents, two hooks, personal coding rules, and attribution settings. The runner that routes each step to a model comes next.
+
+## Install
+
+Needs [Bun](https://bun.sh) and Claude Code.
+
+```sh
+git clone https://github.com/jorden-parker/claude-harness.git ~/src/claude-harness
+cd ~/src/claude-harness
+bun src/cli.ts install --dry-run   # shows every change, makes none
+bun src/cli.ts install
+```
+
+Keep the clone where it is: Claude Code loads the plugin from this folder. Pull to update.
+
+Install does five things:
+
+1. Reports managed settings from your organization that would override or block part of the harness. It never changes them. Settings delivered by the admin console or an MDM profile aren't visible to the installer; run `/status` in Claude Code to see them.
+2. Installs the `harness` plugin from this repository's marketplace.
+3. Backs up `~/.claude/settings.json` and sets only two keys: `attribution` off (commits, pull requests and the session link) and `env.HARNESS_WORK`. Every other setting is left as it was.
+4. Adds personal rules to `~/.claude/CLAUDE.md` inside a marked block: self-describing names, no comments that restate code, tests first, short lowercase conventional commits.
+5. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent and plan files, outside any code repository.
+
+## Uninstall
+
+```sh
+bun src/cli.ts uninstall --dry-run
+bun src/cli.ts uninstall
+```
+
+Removes the plugin and the CLAUDE.md block, and puts the two settings back to what they were before install. The work folder stays, because it holds your change history.
+
+## What's in the plugin
+
+| Piece | What it does |
+| --- | --- |
+| `/harness:intent` | Talks a change through and writes `changes/<date-slug>/intent.md` in the work folder |
+| `/harness:plan` | Runs the planner agent on Opus to write `plan.md` next to the intent: steps per repository, tests to write first, check commands |
+| `planner` agent | Reads code, writes only plan.md |
+| `verifier` agent | Reviews a finished step in a fresh context against plan.md. Blocks only on correctness findings with evidence; style goes to notes |
+| Test lock hook | During a bug fix, blocks edits to the reproducing test. Inactive unless `HARNESS_TEST_LOCK` names a list of locked files |
+| Check hook | When Claude tries to finish, runs the step's checks and sends it back on failure. Inactive unless `HARNESS_CHECKS` holds the command |
+
+Both hooks do nothing in ordinary sessions; the runner turns them on per step.
+
+## Tests
+
+```sh
+bun test
+```
