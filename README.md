@@ -17,6 +17,8 @@ The plugin puts the `harness` command on the Bash tool's PATH while it is enable
 
 To update: `claude plugin marketplace update claude-harness && claude plugin update harness@claude-harness`, then start a new session or run `/reload-plugins`. To remove: `claude plugin uninstall harness@claude-harness`.
 
+For the settings that go with it (attribution off, Opus at low effort, personal coding rules, Explore on Haiku), see [claude-defaults](https://github.com/jorden-parker/claude-defaults).
+
 The work folder is `$HARNESS_WORK`, or `~/harness-work` when that is unset. `/harness:intent` creates it as a git repository on first use.
 
 ## How the hooks find their commands
