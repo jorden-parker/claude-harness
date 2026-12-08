@@ -61,3 +61,7 @@ test("plan skill starts the planner as a visible foreground subagent instead of 
   expect(skill).not.toContain("context: fork");
   expect(skill).toContain("Start the `cost-harness:planner` agent in the foreground");
 });
+
+test("planner never plans a step that ends with failing checks", () => {
+  expect(read("agents/planner.md")).toContain("Every step must end with its checks passing");
+});

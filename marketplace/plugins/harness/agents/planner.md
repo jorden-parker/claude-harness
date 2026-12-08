@@ -78,4 +78,6 @@ For each repository in the plan, write in the change folder:
 
 Get each repository name from the repo-name script you were given, so a worktree is filed under its main repository's name.
 
+Every step must end with its checks passing, because the runner treats failing checks as a failed step and escalates. So never make a tests-only step: a step writes its tests first, sees them fail, then implements until the checks pass, all within the same step.
+
 Keep steps that touch the same files together in one step. Give every step a check command; a step without one cannot be verified and should be marked "needs a human check".
