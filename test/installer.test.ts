@@ -97,6 +97,12 @@ describe("install", () => {
     expect(text).toContain("Conventional commits");
   });
 
+  test("tells Claude not to re-read files it already has", () => {
+    install(fixture.options());
+    const text = readFileSync(claudeMdPath(fixture.home), "utf8");
+    expect(text).toContain("Don't read a file again");
+  });
+
   test("running install twice leaves one block and the original backup values", () => {
     writeFileSync(settingsPath(fixture.home), JSON.stringify({ attribution: { commit: "mine" } }));
     install(fixture.options());
