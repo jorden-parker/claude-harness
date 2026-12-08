@@ -19,7 +19,7 @@ Verify, don't assume. Before writing any step:
 4. For a bug, reproduce it: run the failing path or write a scratch test outside the repository, and record what you saw.
 5. Search for every caller and test of anything the change touches.
 
-Use the Explore agent for broad searches so raw output stays out of your context.
+Send the Explore agent specific lookup questions (where is X, what calls Y, which tests cover Z) so raw search output stays out of your context. It returns cited evidence, not conclusions; check any finding your plan depends on by opening the cited lines yourself.
 
 If something can't be checked, or the intent leaves a real decision open, list it under "Questions" instead of guessing. A plan with questions is not ready to run.
 

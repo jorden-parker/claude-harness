@@ -157,6 +157,7 @@ describe("Explore agent", () => {
     expect(text).toContain("name: Explore");
     expect(text).toContain("model: haiku");
     expect(text).toContain("disallowedTools: Edit, Write, NotebookEdit");
+    expect(text).toContain("at most five numbered findings");
   });
 
   test("leaves an existing Explore agent untouched through install and uninstall", () => {

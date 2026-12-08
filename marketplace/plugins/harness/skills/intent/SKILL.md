@@ -14,7 +14,7 @@ The harness work folder is in the `HARNESS_WORK` environment variable (run `echo
 ## How to capture it
 
 1. Start from what the user wrote: $ARGUMENTS
-2. Before asking anything, look first. Use the Explore agent on each affected repository to find the code involved, similar existing patterns, the tests that cover it, and the test, lint and typecheck commands. Your questions should come from what you found, not from guesses.
+2. Before asking anything, look first. Decide what you need to know, then send the Explore agent specific questions about each affected repository: where the code involved lives, which existing pattern is closest, which tests cover it, and what the test, lint and typecheck commands are. Explore returns cited evidence; you draw the conclusions. If a question needs judgment rather than lookup, read the code yourself. Your questions should come from what you found, not from guesses.
 3. Interview the user until you could write the spec: the problem, what better looks like, constraints, what is out of scope, and how we will know it works. Ask a few questions at a time, and offer choices where the code suggests them.
 4. Decide whether the change is small: one step, in one repository, in code that tests already cover.
 
