@@ -141,6 +141,32 @@ describe("install", () => {
   });
 });
 
+describe("Explore agent", () => {
+  const explorePath = (home: string) => join(home, ".claude", "agents", "Explore.md");
+
+  test("install overrides the built-in Explore agent to run on Haiku", () => {
+    install(fixture.options());
+    const text = readFileSync(explorePath(fixture.home), "utf8");
+    expect(text).toContain("name: Explore");
+    expect(text).toContain("model: haiku");
+    expect(text).toContain("disallowedTools: Edit, Write, NotebookEdit");
+  });
+
+  test("leaves an existing Explore agent untouched through install and uninstall", () => {
+    mkdirSync(join(fixture.home, ".claude", "agents"), { recursive: true });
+    writeFileSync(explorePath(fixture.home), "mine");
+    install(fixture.options());
+    uninstall(fixture.options());
+    expect(readFileSync(explorePath(fixture.home), "utf8")).toBe("mine");
+  });
+
+  test("uninstall removes the Explore override it added", () => {
+    install(fixture.options());
+    uninstall(fixture.options());
+    expect(existsSync(explorePath(fixture.home))).toBe(false);
+  });
+});
+
 describe("uninstall", () => {
   test("restores the settings file to its original values", () => {
     writeFileSync(settingsPath(fixture.home), JSON.stringify(employerSettings));

@@ -17,13 +17,14 @@ bun src/cli.ts install
 
 Keep the clone where it is: Claude Code loads the plugin from this folder. Pull to update.
 
-Install does five things:
+Install does six things:
 
 1. Reports managed settings from your organization that would override or block part of the harness. It never changes them. Settings delivered by the admin console or an MDM profile aren't visible to the installer; run `/status` in Claude Code to see them.
 2. Installs the `harness` plugin from this repository's marketplace.
 3. Backs up `~/.claude/settings.json` and sets only two keys: `attribution` off (commits, pull requests and the session link) and `env.HARNESS_WORK`. Every other setting is left as it was.
 4. Adds personal rules to `~/.claude/CLAUDE.md` inside a marked block: self-describing names, no comments that restate code, tests first, short lowercase conventional commits.
-5. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent and plan files, outside any code repository.
+5. Writes `~/.claude/agents/Explore.md`, which replaces Claude Code's built-in Explore agent with the same agent on Haiku, as the [subagent docs](https://code.claude.com/docs/en/sub-agents#built-in-subagents) suggest. If you already have an Explore agent there, it is left alone.
+6. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent and plan files, outside any code repository.
 
 ## Uninstall
 
@@ -32,7 +33,7 @@ bun src/cli.ts uninstall --dry-run
 bun src/cli.ts uninstall
 ```
 
-Removes the plugin and the CLAUDE.md block, and puts the two settings back to what they were before install. The work folder stays, because it holds your change history.
+Removes the plugin, the CLAUDE.md block and the Explore override it added, and puts the two settings back to what they were before install. The work folder stays, because it holds your change history.
 
 ## What's in the plugin
 

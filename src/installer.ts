@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
   readSettings, writeSettings, backupFile, getKey, setKey, restoreKey, type PreviousValue,
@@ -8,6 +8,7 @@ import { installBlock, removeBlock } from "./claude-md";
 import { managedSettingsDir, readManagedSettings, managedConflicts } from "./managed";
 import { attributionOffValue } from "./version";
 import { PERSONAL_RULES } from "./personal-rules";
+import { EXPLORE_AGENT } from "./explore-agent";
 
 export const MARKETPLACE_NAME = "claude-harness";
 export const PLUGIN_ID = `harness@${MARKETPLACE_NAME}`;
@@ -33,6 +34,7 @@ type InstallState = {
   addedMarketplace: boolean;
   installedPlugin: boolean;
   createdClaudeMd: boolean;
+  createdExploreAgent: boolean;
   workDir: string;
 };
 
@@ -48,6 +50,7 @@ function paths(options: Options) {
     claudeDir,
     settings: join(claudeDir, "settings.json"),
     claudeMd: join(claudeDir, "CLAUDE.md"),
+    exploreAgent: join(claudeDir, "agents", "Explore.md"),
     stateDir: join(options.home, ".claude-harness"),
     state: join(options.home, ".claude-harness", "install-state.json"),
     marketplace: join(options.repoRoot, "marketplace"),
@@ -98,6 +101,13 @@ export function install(options: Options): void {
     options.log(`- ${where.settings}: set ${key} to ${JSON.stringify(value)}`);
   }
   options.log(`- ${where.claudeMd}: add or update the claude-harness block`);
+  const exploreAgentOwned = priorState?.createdExploreAgent ?? false;
+  const exploreAgentTaken = existsSync(where.exploreAgent) && !exploreAgentOwned;
+  if (exploreAgentTaken) {
+    options.log(`  ! ${where.exploreAgent} already exists, so Explore keeps its current model. The harness leaves it alone.`);
+  } else {
+    options.log(`- ${where.exploreAgent}: run the built-in Explore agent on Haiku`);
+  }
   options.log(`- ${where.workDir}: create the work folder as a git repository if missing`);
   if (options.dryRun) return;
 
@@ -130,11 +140,17 @@ export function install(options: Options): void {
   const createdClaudeMd = priorState?.createdClaudeMd ?? !existsSync(where.claudeMd);
   installBlock(where.claudeMd, PERSONAL_RULES);
 
+  if (!exploreAgentTaken) {
+    mkdirSync(dirname(where.exploreAgent), { recursive: true });
+    writeFileSync(where.exploreAgent, EXPLORE_AGENT);
+  }
+  const createdExploreAgent = !exploreAgentTaken;
+
   createWorkDir(where.workDir);
 
   mkdirSync(where.stateDir, { recursive: true });
   const state: InstallState = {
-    version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, workDir: where.workDir,
+    version: 1, previousSettings, pluginKeysAbsent, addedMarketplace, installedPlugin, createdClaudeMd, createdExploreAgent, workDir: where.workDir,
   };
   writeFileSync(where.state, JSON.stringify(state, null, 2) + "\n");
   options.log("Done. Start a new Claude Code session, then run /harness:intent.");
@@ -168,6 +184,7 @@ export function uninstall(options: Options): void {
     options.log(`- ${where.settings}: ${key}: ${action}`);
   }
   options.log(`- ${where.claudeMd}: remove the claude-harness block`);
+  if (state.createdExploreAgent) options.log(`- ${where.exploreAgent}: remove, so Explore goes back to the session's model`);
   options.log(`- ${state.workDir}: kept, because it holds your change history`);
   if (options.dryRun) return;
 
@@ -191,6 +208,7 @@ export function uninstall(options: Options): void {
   writeSettings(where.settings, settings);
 
   removeBlock(where.claudeMd, state.createdClaudeMd);
+  if (state.createdExploreAgent && existsSync(where.exploreAgent)) unlinkSync(where.exploreAgent);
   unlinkSync(where.state);
   options.log("Done.");
 }
