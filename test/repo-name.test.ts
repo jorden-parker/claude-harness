@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const repoNameScript = resolve(import.meta.dir, "..", "marketplace", "plugins", "harness", "scripts", "repo-name.sh");
+const repoNameScript = resolve(import.meta.dir, "..", "plugin", "scripts", "repo-name.sh");
 
 function git(cwd: string, ...args: string[]) {
   const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });

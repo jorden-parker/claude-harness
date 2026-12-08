@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "harness",
-      "source": "./marketplace/plugins/harness",
+      "source": "./plugin",
       "description": "Intent and plan skills, planner and verifier agents, and the bug-fix test lock"
     }
   ]

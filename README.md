@@ -2,34 +2,22 @@
 
 A Claude Code harness for doing work on the cheapest model that can do it reliably, with checks that decide when to bring in a stronger one.
 
-It installs the planning skills, the planner and verifier agents, two hooks, personal coding rules, attribution settings, and a runner that sends each planned step to the cheapest model that can do it.
+A Claude Code plugin with the planning skills, the planner, executor and verifier agents, two hooks, and a runner that sends each planned step to the cheapest model that can do it.
 
 ## Install
 
 Needs [Bun](https://bun.sh) and Claude Code.
 
 ```sh
-git clone https://github.com/jorden-parker/claude-harness.git ~/src/claude-harness
-cd ~/src/claude-harness
-bun link                    # puts the `harness` command on your PATH (~/.bun/bin)
-harness install --dry-run   # shows every change, makes none
-harness install
+claude plugin marketplace add jorden-parker/claude-harness
+claude plugin install harness@claude-harness
 ```
 
-To remove everything the installer added and restore your earlier settings: `harness uninstall` (also takes `--dry-run`). Your harness-work folder is kept.
+The plugin puts the `harness` command on the Bash tool's PATH while it is enabled. To use `harness run` from your own terminal, clone this repository and run `bun link` in it.
 
-Keep the clone where it is: Claude Code loads the plugin from this folder.
+To update: `claude plugin marketplace update claude-harness && claude plugin update harness@claude-harness`, then start a new session or run `/reload-plugins`. To remove: `claude plugin uninstall harness@claude-harness`.
 
-To update: `harness update`. It switches the clone to `main`, pulls, refreshes the plugin (`claude plugin marketplace update claude-harness` and `claude plugin update harness@claude-harness`), and reapplies the install. Then start a new session, or run `/reload-plugins` in an open one.
-
-Install does six things:
-
-1. Reports managed settings from your organization that would override or block part of the harness. It never changes them. Settings delivered by the admin console or an MDM profile aren't visible to the installer; run `/status` in Claude Code to see them.
-2. Installs the `harness` plugin from this repository's marketplace.
-3. Backs up `~/.claude/settings.json` and sets only its own keys: `attribution` off (commits, pull requests and the session link), `env.HARNESS_WORK`, and, only if you have not set them already, `model: opus` with `effortLevel: low` for the main session. Every other setting is left as it was.
-4. Adds personal rules to `~/.claude/CLAUDE.md` inside a marked block: self-describing names, no comments that restate code, tests first, short lowercase conventional commits.
-5. Writes `~/.claude/agents/Explore.md`, which replaces Claude Code's built-in Explore agent with the same agent on Haiku, as the [subagent docs](https://code.claude.com/docs/en/sub-agents#built-in-subagents) suggest. If you already have an Explore agent there, it is left alone.
-6. Creates `~/harness-work` (or `--work-dir <path>`) as a git repository for intent, spec and plan files, outside any code repository.
+The work folder is `$HARNESS_WORK`, or `~/harness-work` when that is unset. `/harness:intent` creates it as a git repository on first use.
 
 ## How the hooks find their commands
 
@@ -62,19 +50,10 @@ Two ways to run an accepted plan:
 
 Every call is logged to `run-log.jsonl` in the change folder. Steps are committed but never pushed; review the diff before merging.
 
-Two files in the work folder control it. The installer writes them once and never overwrites your edits:
+Two optional files in the work folder override the defaults:
 
 - `routing.json`: the model ladder for each task type (explore, tests, edit, debug), per-step caps (Haiku $0.50, Sonnet $2, Opus $4), the $10 change cap, and the reviewer model. The defaults come from interim benchmark results: Haiku first everywhere, escalating straight to Opus; Sonnet was never the cheapest fix.
 - `runner-settings.json`: what runner sessions may do. Bash runs only inside the sandbox; edits are allowed in the repository and the work folder; `.env` files, `~/.ssh`, `~/.aws`, `git push` and web access are denied. Your own and your employer's settings still apply on top, and managed settings always win.
-
-## Uninstall
-
-```sh
-harness uninstall --dry-run
-harness uninstall
-```
-
-Removes the plugin, the CLAUDE.md block and the Explore override it added, and puts the two settings back to what they were before install. The work folder stays, because it holds your change history.
 
 ## What's in the plugin
 

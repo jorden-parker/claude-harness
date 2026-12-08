@@ -9,7 +9,7 @@ Capture the change the user describes as an intent file. Do not change any code.
 
 ## Where it goes
 
-The harness work folder is in the `HARNESS_WORK` environment variable (run `echo "$HARNESS_WORK"`); if it is empty, use `~/harness-work`. Write the file to `changes/<YYYY-MM-DD>-<short-slug>/intent.md` inside it. Never write harness files into a code repository.
+The harness work folder is in the `HARNESS_WORK` environment variable (run `echo "$HARNESS_WORK"`); if it is empty, use `~/harness-work`. If the work folder isn't a git repository yet, create it and run `git init` there. Write the file to `changes/<YYYY-MM-DD>-<short-slug>/intent.md` inside it. Never write harness files into a code repository.
 
 Name each repository with `"${CLAUDE_PLUGIN_ROOT}/scripts/repo-name.sh" <path>`. It gives the main repository's name even when the path is a worktree, so every change for a repository is filed under one name.
 

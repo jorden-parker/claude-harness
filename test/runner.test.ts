@@ -3,10 +3,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parsePlan } from "../src/plan";
-import { DEFAULT_ROUTING, loadRouting } from "../src/routing";
-import { runnerSettings } from "../src/runner-settings";
-import { runChange, type ClaudeCall, type RunOptions } from "../src/runner";
+import { parsePlan } from "../plugin/src/plan";
+import { DEFAULT_ROUTING, loadRouting } from "../plugin/src/routing";
+import { runnerSettings } from "../plugin/src/runner-settings";
+import { runChange, type ClaudeCall, type RunOptions } from "../plugin/src/runner";
 
 const PLAN = `# Plan: add verbose flag (from spec.md 2026-12-08)
 

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const cli = resolve(import.meta.dir, "..", "src", "cli.ts");
+const cli = resolve(import.meta.dir, "..", "plugin", "src", "cli.ts");
 
 function setUp(checks: string) {
   const workDir = mkdtempSync(join(tmpdir(), "cli-"));

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const plugin = resolve(import.meta.dir, "..", "marketplace", "plugins", "harness");
+const plugin = resolve(import.meta.dir, "..", "plugin");
 const read = (path: string) => readFileSync(join(plugin, path), "utf8");
 const readAgent = (path: string) => read(join("agents", path));
 
